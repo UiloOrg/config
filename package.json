@@ -13,7 +13,8 @@
   },
   "files": [
     "dist",
-    "src/index.d.ts"
+    "src/index.d.ts",
+    "src/ci.mjs"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm --clean",
@@ -42,5 +43,8 @@
     "node": ">=24"
   },
   "packageManager": "pnpm@9.15.0",
-  "prettier": "@uilo/lint-config/prettier"
+  "prettier": "@uilo/lint-config/prettier",
+  "bin": {
+    "uilo-ci": "./src/ci.mjs"
+  }
 }
