@@ -18,10 +18,11 @@
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm --clean",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
