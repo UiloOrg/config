@@ -47,5 +47,13 @@
   "prettier": "@uilo/lint-config/prettier",
   "bin": {
     "uilo-ci": "./src/ci.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/UiloOrg/cli-config.git"
+  },
+  "publishConfig": {
+    "registry": "http://localhost:4873",
+    "access": "restricted"
   }
 }
