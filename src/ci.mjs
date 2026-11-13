@@ -8,10 +8,10 @@ const failures = [];
 
 for (const step of steps) {
   if (!pkg.scripts || !pkg.scripts[step]) {
-    console.log(`skip: ${step}`);
+    console.info(`skip: ${step}`);
     continue;
   }
-  console.log(`\n> ${step}`);
+  console.info(`\n> ${step}`);
   try {
     execFileSync('pnpm', ['run', step], { stdio: 'inherit' });
   } catch {
@@ -19,7 +19,7 @@ for (const step of steps) {
   }
 }
 
-console.log(
+console.info(
   `\nCI 结果：${failures.length ? '失败' : '通过'}${failures.length ? '：' + failures.join(', ') : ''}`,
 );
 if (failures.length) process.exit(1);

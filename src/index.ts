@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 import vue from '@vitejs/plugin-vue';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type UserConfig } from 'vite';
 
 export interface ComponentConfigOptions {
   /** 库入口，默认当前工作目录下的 src/index.ts。 */
@@ -12,8 +12,10 @@ export interface ComponentConfigOptions {
   testInclude?: string[];
 }
 
+type ComponentConfig = UserConfig & { test?: Record<string, unknown> };
+
 /** 基础组件统一的 Vite 库构建与 Vitest 配置。 */
-export const defineComponentConfig = (options: ComponentConfigOptions = {}) =>
+export const defineComponentConfig = (options: ComponentConfigOptions = {}): UserConfig =>
   defineConfig({
     plugins: [vue()],
     build: {
@@ -28,4 +30,4 @@ export const defineComponentConfig = (options: ComponentConfigOptions = {}) =>
       environment: 'jsdom',
       include: options.testInclude ?? ['tests/**/*.test.ts'],
     },
-  });
+  } as ComponentConfig);
