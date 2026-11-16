@@ -38,7 +38,14 @@ export const defineComponentConfig = (options: ComponentConfigOptions = {}): Use
       rollupOptions: { external: options.external ?? ['vue'] },
     },
     test: {
-      environment: 'jsdom',
       include: options.testInclude ?? ['tests/**/*.test.ts'],
+      fileParallelism: false,
+      browser: {
+        enabled: true,
+        provider: 'playwright',
+        name: 'chromium',
+        headless: true,
+        screenshotFailures: false,
+      },
     },
   } as ComponentConfig);

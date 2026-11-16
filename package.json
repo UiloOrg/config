@@ -1,6 +1,6 @@
 {
   "name": "@uilo/cli-config",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Uilo 前端组件共享构建与测试配置",
   "type": "module",
   "main": "./dist/index.js",

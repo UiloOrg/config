@@ -19,5 +19,5 @@ pnpm run ci
 ## 约定
 
 - 组件默认入口 `src/index.ts`，只外部化 `vue`，输出单一 ESM 文件。
-- 测试默认 `tests/**/*.test.ts`、jsdom 环境。
+- 测试默认 `tests/**/*.test.ts`、Vitest Browser Mode（Playwright Chromium）；使用方需安装 `@vitest/browser` 与 `playwright`。
 - `uilo-ci` 跳过当前包不存在的步骤，不重复实现子仓 CI 脚本。
