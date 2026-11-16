@@ -7,5 +7,8 @@ export interface ComponentConfigOptions {
   testInclude?: string[];
 }
 
+/** 把组件自身包名指向源码，示例可直接按包名导入而无需先构建。 */
+export declare const componentSelfAlias: () => Record<string, string>;
+
 /** 基础组件统一的 Vite 库构建与 Vitest 配置。 */
 export declare const defineComponentConfig: (options?: ComponentConfigOptions) => unknown;
