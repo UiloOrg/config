@@ -3,7 +3,15 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-const steps = ['format:check', 'lint', 'lint:style', 'typecheck', 'test', 'test:rules', 'docs:build'];
+const steps = [
+  'format:check',
+  'lint',
+  'lint:style',
+  'typecheck',
+  'test',
+  'test:rules',
+  'docs:build',
+];
 const failures = [];
 
 for (const step of steps) {
