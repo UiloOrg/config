@@ -22,7 +22,8 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "ci": "node src/ci.mjs"
   },
   "peerDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
