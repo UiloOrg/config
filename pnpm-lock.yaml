@@ -15,6 +15,9 @@ importers:
       '@types/node':
         specifier: ^22.10.2
         version: 22.20.5
+      '@uilo/cli-rules':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@uilo/lint-config':
         specifier: ^0.1.0
         version: 0.1.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5)(typescript@5.9.3))(typescript@5.9.3)
@@ -927,8 +930,13 @@ packages:
     resolution: {integrity: sha512-NAGrjn0Pitjqzq/GkgMC4kBYm233PQ8GffyQ9+kTA3AlNQYEzOf25EIM02BAHZv5FRJSpHpJk+OGUxVkOB93GQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
+  '@uilo/cli-rules@0.1.0':
+    resolution: {integrity: sha512-dkYzGujdGvaoQ4FTL4O+xizkkR1pSKqwBURtKi+u8/6qqTyYETCVmQ4X32lZgLKPaDCoddPmiUTowLu1gRjo/w==, tarball: http://127.0.0.1:4873/@uilo/cli-rules/-/cli-rules-0.1.0.tgz}
+    engines: {node: '>=24'}
+    hasBin: true
+
   '@uilo/lint-config@0.1.0':
-    resolution: {integrity: sha512-1Za3QFSXEETqPo+/txFOIV22ujBVUYfCk8rciXc6BAQveZqvhOvGOd31tcDnebo4TaGlORQ4V3Ghf6prjTSLig==}
+    resolution: {integrity: sha512-1Za3QFSXEETqPo+/txFOIV22ujBVUYfCk8rciXc6BAQveZqvhOvGOd31tcDnebo4TaGlORQ4V3Ghf6prjTSLig==, tarball: http://127.0.0.1:4873/@uilo/lint-config/-/lint-config-0.1.0.tgz}
     engines: {node: '>=24'}
 
   '@unrs/resolver-binding-android-arm-eabi@1.13.0':
@@ -3439,6 +3447,8 @@ snapshots:
     dependencies:
       '@typescript-eslint/types': 8.72.2
       eslint-visitor-keys: 5.0.1
+
+  '@uilo/cli-rules@0.1.0': {}
 
   '@uilo/lint-config@0.1.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5)(typescript@5.9.3))(typescript@5.9.3)':
     dependencies:
