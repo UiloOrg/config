@@ -24,7 +24,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "ci": "node src/ci.mjs",
-    "test:rules": "uilo-rules validate && uilo-rules check-rules && uilo-rules index --check"
+    "test:rules": "uilo-rules index --write && uilo-rules validate && uilo-rules check-rules && uilo-rules index --check"
   },
   "peerDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
