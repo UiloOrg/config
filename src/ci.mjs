@@ -7,6 +7,7 @@ const steps = [
   'format:check',
   'lint',
   'lint:style',
+  'units:check',
   'typecheck',
   'test',
   'test:rules',
