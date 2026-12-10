@@ -8,14 +8,6 @@
 - 定位：组件共享构建/测试配置与 `uilo-ci`。
 - 命令：`pnpm install`、`pnpm build`、`pnpm typecheck`、`pnpm test`、`pnpm lint`
 
-## 强制读取
-
-- `docs/agents/core/规则体系.md`（必读：规则分层、读取顺序、归属判定）
-- `docs/agents/core/架构与仓库.md`
-- `docs/agents/release/发布与更新.md`
-- `docs/agents/core/代码规范.md`
-- `docs/agents/testing/测试框架.md`
-
 ## 强制红线
 
 - `uilo-ci` 只编排子仓已有命令，不复制各仓 CI 逻辑。
