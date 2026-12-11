@@ -238,3 +238,6 @@ const readRuntimeExternals = (manifest: PackageManifest): string[] =>
 
 const readManifest = (): PackageManifest =>
   JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as PackageManifest;
+
+export * from './compose/index.mjs';
+export * as rules from './rules/config.mjs';

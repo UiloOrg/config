@@ -1,7 +1,7 @@
 {
-  "name": "@uilo/cli-config",
-  "version": "0.1.2",
-  "description": "Uilo 前端组件共享构建与测试配置",
+  "name": "@uilo/config",
+  "version": "0.2.0",
+  "description": "Uilo 工程配置唯一入口：构建/测试、lint、规则域与 composeConfig",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./src/index.d.ts",
@@ -9,51 +9,81 @@
     ".": {
       "types": "./src/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./compose": {
+      "types": "./src/compose/index.d.ts",
+      "import": "./src/compose/index.mjs"
+    },
+    "./rules": {
+      "types": "./src/rules/config.d.ts",
+      "import": "./src/rules/config.mjs"
+    },
+    "./lint/eslint": "./src/lint/eslint.config.mjs",
+    "./lint/eslint/ui": "./src/lint/eslint.ui.mjs",
+    "./lint/stylelint": "./src/lint/stylelint.config.mjs",
+    "./lint/prettier": "./src/lint/prettier.config.mjs",
+    "./lint-staged": "./src/lint-staged/lint-staged.config.mjs",
+    "./lint-staged/base": "./src/lint-staged/lint-staged.base.mjs",
+    "./lint-staged/frontend": "./src/lint-staged/lint-staged.frontend.mjs",
+    "./lint-staged/component": "./src/lint-staged/lint-staged.component.mjs",
+    "./tsconfig": "./src/lint/tsconfig.base.json",
+    "./build/vite": {
+      "types": "./src/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./test/vitest": {
+      "types": "./src/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./prettier": "./src/lint/prettier.config.mjs",
+    "./changelog": "./src/changelog/index.mjs",
+    "./test/node": "./src/test/node.mjs",
+    "./test/playwright": "./src/test/playwright.mjs",
+    "./test/jest": "./src/test/jest.cjs"
   },
   "files": [
     "dist",
-    "src/index.d.ts",
-    "src/ci.mjs"
+    "src",
+    "README.md"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm --clean",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run && node --test tests/rules/*.test.mjs",
     "typecheck": "tsc --noEmit",
-    "ci": "node src/ci.mjs",
-    "test:rules": "uilo-rules validate && uilo-rules check-rules && uilo-rules index --check",
+    "ci": "uilo-ci",
+    "test:rules": "node src/rules/cli.mjs index --write && node src/rules/cli.mjs validate && node src/rules/cli.mjs check-rules && node src/rules/cli.mjs index --check && node src/rules/cli.mjs check",
     "prepare": "simple-git-hooks",
-    "postinstall": "uilo-rules index --write",
+    "postinstall": "node src/rules/cli.mjs index --write",
     "release": "uilo-release"
   },
   "peerDependencies": {
+    "@playwright/test": "^1.49.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "vite": "^6.0.5",
     "vitest": "^2.1.8"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "@uilo/lint-config": "^0.1.0",
+    "@uilo/cli-publish": "^0.1.0",
     "@vitejs/plugin-vue": "^5.2.1",
     "eslint": "^9.17.0",
     "prettier": "^3.4.2",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
-    "vitest": "^2.1.8",
-    "@uilo/cli-rules": "^0.1.0",
-    "@uilo/cli-publish": "^0.1.0"
+    "vitest": "^2.1.8"
   },
   "engines": {
     "node": ">=24"
   },
   "packageManager": "pnpm@9.15.0",
-  "prettier": "@uilo/lint-config/prettier",
+  "prettier": "./src/lint/prettier.config.mjs",
   "bin": {
-    "uilo-ci": "./src/ci.mjs"
+    "uilo-ci": "./src/ci.mjs",
+    "uilo-rules": "./src/rules/cli.mjs"
   },
   "repository": {
     "type": "git",
@@ -63,6 +93,23 @@
     "access": "restricted"
   },
   "dependencies": {
+    "@eslint/js": "^9.17.0",
+    "conventional-changelog-conventionalcommits": "^10.4.1",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-import-x": "^4.6.1",
+    "eslint-plugin-promise": "^7.2.1",
+    "eslint-plugin-sonarjs": "^4.2.2",
+    "eslint-plugin-unicorn": "^56.0.1",
+    "eslint-plugin-vue": "^9.32.0",
+    "globals": "^15.14.0",
+    "postcss-html": "^1.7.0",
+    "prettier": "^3.4.2",
+    "stylelint": "^16.12.0",
+    "stylelint-config-standard": "^36.0.1",
+    "stylelint-declaration-strict-value": "^1.10.6",
+    "stylelint-order": "^6.0.4",
+    "typescript-eslint": "^8.18.2",
     "vite-plugin-lib-inject-css": "^2.2.2"
   }
 }

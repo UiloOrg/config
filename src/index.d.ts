@@ -48,3 +48,6 @@ export declare const defineTokensConfig: (options?: TokensConfigOptions) => User
 
 /** 独立 Vitest 配置，供保留 vitest.config.ts 的子仓使用。 */
 export declare const defineVitestConfig: (options?: VitestConfigOptions) => UserConfig;
+
+export * from './compose/index';
+export * as rules from './rules/config';

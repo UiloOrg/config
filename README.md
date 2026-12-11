@@ -1,58 +1,71 @@
-# @uilo/cli-config
+# @uilo/config
 
-Uilo 前端组件共享构建与测试配置，以及统一 CI 命令 `uilo-ci`。
+Uilo 工程配置唯一入口：构建/测试、ESLint/Stylelint/Prettier/tsconfig、规则域、组合能力，以及 `uilo-ci` / `uilo-rules` 命令。
 
 ## 使用
 
 ```ts
-// 组件：Vue 组件、样式与 tokens 注入
-import { defineComponentConfig } from '@uilo/cli-config';
+// vite.config.ts
+import { defineComponentConfig } from '@uilo/config';
 
 export default defineComponentConfig();
 ```
 
-```ts
-// 函数 / hooks 库
-import { defineLibraryConfig } from '@uilo/cli-config';
-
-export default defineLibraryConfig();
+```js
+// eslint.config.mjs
+export { default } from '@uilo/config/lint/eslint/ui';
 ```
 
-```ts
-// tokens / 样式库
-import { defineTokensConfig } from '@uilo/cli-config';
-
-export default defineTokensConfig();
+```js
+// stylelint.config.mjs
+export { default } from '@uilo/config/lint/stylelint';
 ```
 
-```ts
-// 仅保留独立 vitest.config.ts 的子仓
-import { defineVitestConfig } from '@uilo/cli-config';
-
-export default defineVitestConfig();
+```js
+// lint-staged.config.mjs
+export { default } from '@uilo/config/lint-staged/component';
 ```
+
+```js
+// rules.config.mjs
+import { component } from '@uilo/config/rules';
+
+export default component;
+```
+
+```json
+// tsconfig.json
+{ "extends": "@uilo/config/tsconfig" }
+```
+
+```json
+// package.json
+{ "prettier": "@uilo/config/prettier" }
+```
+
+## 组合与定制
+
+```ts
+import { composeConfig, ops, append, remove, replace } from '@uilo/config';
+
+export default composeConfig(lintConfig, {
+  ignores: ops(remove('coverage/**'), append('tests/artifacts/**')),
+  rules: { 'no-console': 'off' },
+  external: replace('vue'),
+});
+```
+
+- plain object 深合并；数组默认追加，`ops(...)` 按顺序执行 `append` / `prepend` / `replace` / `remove` / `filter` / `map` / `unique`。
+- 嵌套函数视为值替换，改写用 `customize(fn)`。
+- 插件、类实例、RegExp、Date、Map、Set、循环引用原子替换，不深合并。
+
+## 域
+
+`root`、`component`、`functions`、`cli`、`hub`、`shell`、`platform`、`aggregator`。
+
+## 命令
 
 ```bash
-# 组件仓统一 CI：依次执行存在的 format:check / lint / typecheck / test / test:rules / docs:build
-pnpm run ci
+pnpm run ci        # uilo-ci：编排当前仓已有检查
+uilo-rules check   # 规则与组件结构校验
 ```
-
-## 统一约定
-
-- 组件默认入口 `src/index.ts`，输出单一 ESM 文件。
-- `vue`、`dependencies`、`peerDependencies` 全部外部化并保留 `import`；`@uilo/*` 作为内部运行时依赖始终外部化。
-- 组件入口默认注入 `@uilo/kit-style/style.css`；入口已有同款导入时跳过。注入项同时加入 external，不会打进组件产物。
-- 测试默认 `tests/**/*.test.ts`、Vitest Browser Mode（Playwright Chromium）；使用方需安装 `@vitest/browser` 与 `playwright`。
-- `uilo-ci` 跳过当前包不存在的步骤，不重复实现子仓 CI 脚本。
-
-## 自定义配置
-
-`defineComponentConfig`、`defineLibraryConfig`、`defineTokensConfig` 都支持：
-
-- `entry`：覆盖入口。
-- `external`：追加外部依赖；基础依赖、运行时依赖与自动注入项会自动合并。
-- `injectImports`：覆盖入口注入列表，传 `[]` 关闭。
-- `vite`：对象与基础 Vite 配置合并，或传函数接管。
-- `test`：对象与基础 Vitest 配置合并，或传函数接管。
-
-`defineVitestConfig` 额外支持 `optimizeDeps` 与 `plugins`。
