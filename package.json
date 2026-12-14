@@ -18,6 +18,14 @@
       "types": "./src/rules/config.d.ts",
       "import": "./src/rules/config.mjs"
     },
+    "./docs": {
+      "types": "./src/docs/index.d.mts",
+      "import": "./src/docs/index.mjs"
+    },
+    "./docs-site": {
+      "types": "./src/docs-site/index.d.mts",
+      "import": "./src/docs-site/index.mjs"
+    },
     "./lint/eslint": "./src/lint/eslint.config.mjs",
     "./lint/eslint/ui": "./src/lint/eslint.ui.mjs",
     "./lint/stylelint": "./src/lint/stylelint.config.mjs",

@@ -1,8 +1,23 @@
 # @uilo/config
 
-Uilo 工程配置唯一入口：构建/测试、ESLint/Stylelint/Prettier/tsconfig、规则域、组合能力，以及 `uilo-ci` 命令。规则校验命令 `uilo-rules` 由独立包 `@uilo/cli-rules` 提供。
+English | [简体中文](https://github.com/UiloOrg/config/blob/main/README.zh-CN.md)
 
-## 使用
+> Auto-generated. Edit `content/zh-CN.md` in this package, then run `pnpm docs:gen`.
+
+The single entry for Uilo engineering configuration: build/test, ESLint/Stylelint/Prettier/tsconfig, rule domains, composition and `uilo-ci`; `uilo-rules` is provided by the separate `@uilo/cli-rules` package.
+
+- Category: Tools
+- Since: 0.2.0
+- Repository: [UiloOrg/config](https://github.com/UiloOrg/config)
+- Documentation: [uiloorg.github.io/cli/packages/config](https://uiloorg.github.io/cli/packages/config)
+
+## Install
+
+```bash
+pnpm add @uilo/config
+```
+
+## Usage
 
 ```ts
 // vite.config.ts
@@ -26,11 +41,11 @@ export { default } from '@uilo/config/lint/stylelint';
 export { default } from '@uilo/config/lint-staged/component';
 ```
 
-```js
-// rules.config.mjs
+```ts
+// uilo.config.ts
 import { component } from '@uilo/config/rules';
 
-export default component;
+export default { rules: component };
 ```
 
 ```json
@@ -43,7 +58,7 @@ export default component;
 { "prettier": "@uilo/config/prettier" }
 ```
 
-## 组合与定制
+## Composition
 
 ```ts
 import { composeConfig, ops, append, remove, replace } from '@uilo/config';
@@ -55,18 +70,125 @@ export default composeConfig(lintConfig, {
 });
 ```
 
-- plain object 深合并；数组默认追加，`ops(...)` 按顺序执行 `append` / `prepend` / `replace` / `remove` / `filter` / `map` / `unique`。
-- 嵌套函数视为值替换，改写用 `customize(fn)`。
-- 插件、类实例、RegExp、Date、Map、Set、循环引用原子替换，不深合并。
+- Plain objects deep merge; arrays append by default, while `ops(...)` runs `append` / `prepend` / `replace` / `remove` / `filter` / `map` / `unique` in order.
+- Nested functions replace values; use `customize(fn)` to rewrite them.
+- Plugins, class instances, RegExp, Date, Map, Set and circular references are replaced atomically, not merged.
 
-## 域
+## Domains
 
-`root`、`component`、`functions`、`cli`、`hub`、`shell`、`platform`、`aggregator`。
+`root`, `component`, `functions`, `cli`, `hub`, `shell`, `platform`, `aggregator`.
 
-## 命令
+## Commands
 
 ```bash
-pnpm run ci        # uilo-ci：编排当前仓已有检查
+pnpm run ci        # uilo-ci: orchestrate the checks already present in this repo
 ```
 
-规则校验命令 `uilo-rules` 由 [`@uilo/cli-rules`](../rules/README.md) 提供。
+The `uilo-rules` command is provided by `@uilo/cli-rules`.
+
+## API
+
+### Functions
+
+#### `componentSelfAlias`
+
+```ts
+componentSelfAlias(): Record<string, string>
+```
+
+**Returns**：`Record<string, string>`
+
+#### `defineComponentConfig`
+
+```ts
+defineComponentConfig(options?: ComponentConfigOptions): UserConfig
+```
+
+| Parameter  | Type                     | Default | Description |
+| ---------- | ------------------------ | ------- | ----------- |
+| `options?` | `ComponentConfigOptions` | `{}`    | —           |
+
+**Returns**：`UserConfig`
+
+#### `defineLibraryConfig`
+
+```ts
+defineLibraryConfig(options?: LibraryConfigOptions): UserConfig
+```
+
+| Parameter  | Type                   | Default | Description |
+| ---------- | ---------------------- | ------- | ----------- |
+| `options?` | `LibraryConfigOptions` | `{}`    | —           |
+
+**Returns**：`UserConfig`
+
+#### `defineTokensConfig`
+
+```ts
+defineTokensConfig(options?: TokensConfigOptions): UserConfig
+```
+
+| Parameter  | Type                  | Default | Description |
+| ---------- | --------------------- | ------- | ----------- |
+| `options?` | `TokensConfigOptions` | `{}`    | —           |
+
+**Returns**：`UserConfig`
+
+#### `defineVitestConfig`
+
+```ts
+defineVitestConfig(options?: VitestConfigOptions): UserConfig
+```
+
+| Parameter  | Type                  | Default | Description |
+| ---------- | --------------------- | ------- | ----------- |
+| `options?` | `VitestConfigOptions` | `{}`    | —           |
+
+**Returns**：`UserConfig`
+
+### Type definitions
+
+#### `TestConfig`
+
+```ts
+Record<string, unknown>;
+```
+
+#### `BaseConfigOptions`
+
+| Field            | Type                                                 | Default | Description |
+| ---------------- | ---------------------------------------------------- | ------- | ----------- |
+| `entry?`         | `string`                                             | `—`     | —           |
+| `external?`      | `string[]`                                           | `—`     | —           |
+| `testInclude?`   | `string[]`                                           | `—`     | —           |
+| `injectImports?` | `string[]`                                           | `—`     | —           |
+| `vite?`          | `UserConfig \| ((config: UserConfig) => UserConfig)` | `—`     | —           |
+| `test?`          | `TestConfig \| ((config: TestConfig) => TestConfig)` | `—`     | —           |
+
+#### `ComponentConfigOptions`
+
+```ts
+BaseConfigOptions;
+```
+
+#### `LibraryConfigOptions`
+
+```ts
+BaseConfigOptions;
+```
+
+#### `TokensConfigOptions`
+
+```ts
+BaseConfigOptions;
+```
+
+#### `VitestConfigOptions`
+
+| Field           | Type                                                 | Default | Description |
+| --------------- | ---------------------------------------------------- | ------- | ----------- |
+| `testInclude?`  | `string[]`                                           | `—`     | —           |
+| `test?`         | `TestConfig \| ((config: TestConfig) => TestConfig)` | `—`     | —           |
+| `optimizeDeps?` | `UserConfig['optimizeDeps']`                         | `—`     | —           |
+| `plugins?`      | `PluginOption[]`                                     | `—`     | —           |
+| `vite?`         | `UserConfig \| ((config: UserConfig) => UserConfig)` | `—`     | —           |
