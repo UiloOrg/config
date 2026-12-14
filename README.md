@@ -1,6 +1,6 @@
 # @uilo/config
 
-Uilo 工程配置唯一入口：构建/测试、ESLint/Stylelint/Prettier/tsconfig、规则域、组合能力，以及 `uilo-ci` / `uilo-rules` 命令。
+Uilo 工程配置唯一入口：构建/测试、ESLint/Stylelint/Prettier/tsconfig、规则域、组合能力，以及 `uilo-ci` 命令。规则校验命令 `uilo-rules` 由独立包 `@uilo/cli-rules` 提供。
 
 ## 使用
 
@@ -67,5 +67,6 @@ export default composeConfig(lintConfig, {
 
 ```bash
 pnpm run ci        # uilo-ci：编排当前仓已有检查
-uilo-rules check   # 规则与组件结构校验
 ```
+
+规则校验命令 `uilo-rules` 由 [`@uilo/cli-rules`](../rules/README.md) 提供。

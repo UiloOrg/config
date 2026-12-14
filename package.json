@@ -51,12 +51,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "test": "vitest run && node --test tests/rules/*.test.mjs",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "ci": "uilo-ci",
-    "test:rules": "node src/rules/cli.mjs index --write && node src/rules/cli.mjs validate && node src/rules/cli.mjs check-rules && node src/rules/cli.mjs index --check && node src/rules/cli.mjs check",
     "prepare": "simple-git-hooks",
-    "postinstall": "node src/rules/cli.mjs index --write",
     "release": "uilo-release"
   },
   "peerDependencies": {
@@ -82,8 +80,7 @@
   "packageManager": "pnpm@9.15.0",
   "prettier": "./src/lint/prettier.config.mjs",
   "bin": {
-    "uilo-ci": "./src/ci.mjs",
-    "uilo-rules": "./src/rules/cli.mjs"
+    "uilo-ci": "./src/ci.mjs"
   },
   "repository": {
     "type": "git",
