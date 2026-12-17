@@ -29,6 +29,16 @@ export interface DocsSiteConfigResult {
   [key: string]: unknown;
 }
 
-export declare const docsSiteLink: (siteId: DocSiteId) => string;
+export declare const docsSiteLink: (siteId: DocSiteId, locale?: string) => string;
+export declare const docsCodeTheme: { light: 'github-dark'; dark: 'github-dark' };
+export declare const docsMarkdownConfig: (
+  overrides?: Record<string, unknown>,
+) => Record<string, unknown>;
+export declare const docsSearchConfig: Record<string, unknown>;
+export declare const docsLocaleThemeConfig: (
+  locale?: string,
+  overrides?: Record<string, unknown>,
+) => Record<string, unknown>;
+export declare const docsSiteSwitcher: (siteId: DocSiteId, locale: string) => DocsNavItem;
 export declare const defineDocsSiteConfig: (options: DocsSiteConfigOptions) => DocsSiteConfigResult;
 export { docsSites, siteUrl } from '../docs/index.mjs';

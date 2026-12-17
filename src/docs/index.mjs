@@ -156,6 +156,11 @@ export const clearUiloConfigCache = (root) => {
 
 const isString = (value) => typeof value === 'string' && value.trim() !== '';
 
+const isPathPattern = (value) =>
+  isString(value) || (Array.isArray(value) && value.length > 0 && value.every(isString));
+
+const isOutputPath = (value) => isString(value);
+
 const isLocalizedText = (value) =>
   isString(value) ||
   (value &&
@@ -184,6 +189,99 @@ const validateTemplates = (templates, keys, prefix, issues) => {
   }
 };
 
+const validatePatternTemplates = (templates, keys, prefix, issues) => {
+  if (templates === undefined) return;
+  if (!templates || typeof templates !== 'object') {
+    issues.push(`${prefix}.templates 必须是对象`);
+    return;
+  }
+  for (const key of keys) {
+    if (templates[key] !== undefined && !isPathPattern(templates[key])) {
+      issues.push(`${prefix}.templates.${key} 必须是文件路径或 glob 路径`);
+    }
+  }
+};
+
+const validateLocalizedPaths = (value, prefix, issues, { output = false } = {}) => {
+  const check = output ? isOutputPath : isPathPattern;
+  const message = output
+    ? '必须是文件路径模板或按语言配置的对象'
+    : '必须是路径/glob 或按语言配置的对象';
+  if (check(value)) return;
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const entries = Object.entries(value);
+    if (entries.length > 0 && entries.every(([key, item]) => isString(key) && check(item))) {
+      return;
+    }
+  }
+  issues.push(`${prefix} ${message}`);
+};
+
+const validatePackageInput = (input, issues) => {
+  if (typeof input === 'string') {
+    if (!isString(input)) issues.push('docs.package.input 必须是非空字符串或对象');
+    return;
+  }
+  if (!input || typeof input !== 'object') {
+    issues.push('docs.package.input 必须是路径字符串或对象');
+    return;
+  }
+  validateStringFields(input, ['root'], 'docs.package.input', issues);
+  for (const key of ['packageJson', 'meta', 'entry', 'cli', 'source', 'types']) {
+    if (input[key] !== undefined && !isPathPattern(input[key])) {
+      issues.push(`docs.package.input.${key} 必须是文件路径或 glob 路径`);
+    }
+  }
+  for (const key of ['examples', 'gallery', 'content', 'i18n', 'cliLocales']) {
+    if (input[key] !== undefined) {
+      validateLocalizedPaths(input[key], `docs.package.input.${key}`, issues);
+    }
+  }
+  validatePatternTemplates(input.templates, ['readme', 'page'], 'docs.package.input', issues);
+};
+
+const validatePackageOutput = (output, issues) => {
+  if (typeof output === 'string') {
+    if (!isString(output)) issues.push('docs.package.output 必须是非空字符串或对象');
+    return;
+  }
+  if (!output || typeof output !== 'object') {
+    issues.push('docs.package.output 必须是目录字符串或对象');
+    return;
+  }
+  validateStringFields(output, ['root'], 'docs.package.output', issues);
+  if (output.readme !== undefined) {
+    validateLocalizedPaths(output.readme, 'docs.package.output.readme', issues, { output: true });
+  }
+};
+
+const validatePackageLegacyI18n = (i18n, issues) => {
+  if (i18n === undefined) return;
+  if (!i18n || typeof i18n !== 'object' || Array.isArray(i18n)) {
+    issues.push('docs.package.i18n 必须是对象');
+    return;
+  }
+  validateStringFields(i18n, ['source'], 'docs.package.i18n', issues);
+  if (
+    i18n.locales !== undefined &&
+    (!Array.isArray(i18n.locales) || !i18n.locales.every(isString))
+  ) {
+    issues.push('docs.package.i18n.locales 必须是字符串数组');
+  }
+};
+
+const validatePackageText = (pkg, issues) => {
+  if (pkg.category !== undefined && !isLocalizedText(pkg.category)) {
+    issues.push('docs.package.category 必须是字符串或 { "zh-CN": string, "en-US"?: string }');
+  }
+  for (const key of ['title', 'summary', 'whenToUse']) {
+    if (pkg[key] !== undefined && !isLocalizedText(pkg[key])) {
+      issues.push(`docs.package.${key} 必须是字符串或 { "zh-CN": string, "en-US"?: string }`);
+    }
+  }
+  validatePackageLegacyI18n(pkg.i18n, issues);
+};
+
 const validatePackage = (pkg, issues) => {
   if (!DOC_KINDS.includes(pkg.kind)) {
     issues.push(`docs.package.kind 必须是 ${DOC_KINDS.join(' | ')}`);
@@ -192,23 +290,69 @@ const validatePackage = (pkg, issues) => {
     issues.push(`docs.package.siteId 必须是 ${DOC_SITE_IDS.join(' | ')}`);
   }
   validateStringFields(pkg, ['name', 'slug', 'sitePath', 'since'], 'docs.package', issues);
-  if (pkg.category !== undefined && !isLocalizedText(pkg.category)) {
-    issues.push('docs.package.category 必须是字符串或 { "zh-CN": string, "en-US"?: string }');
-  }
+  if (pkg.input !== undefined) validatePackageInput(pkg.input, issues);
+  if (pkg.output !== undefined) validatePackageOutput(pkg.output, issues);
+  validatePackageText(pkg, issues);
   if (pkg.commands !== undefined && !Array.isArray(pkg.commands)) {
     issues.push('docs.package.commands 必须是数组');
   }
   validateTemplates(pkg.templates, ['readme', 'page'], 'docs.package', issues);
 };
 
-const validateSources = (sources, issues) => {
+const validateEntrySources = (entries, prefix, issues) => {
+  if (!Array.isArray(entries)) {
+    issues.push(`${prefix} 必须是数组`);
+    return;
+  }
+  entries.forEach((source, index) => {
+    if (!source || !isPathPattern(source.dir) || !isString(source.group)) {
+      issues.push(`${prefix}[${index}] 需要 dir 与 group`);
+      return;
+    }
+    if (source.ignore !== undefined && !isPathPattern(source.ignore)) {
+      issues.push(`${prefix}[${index}].ignore 必须是路径或 glob 路径`);
+    }
+  });
+};
+
+const validateSiteInput = (input, issues) => {
+  if (Array.isArray(input)) {
+    validateEntrySources(input, 'docs.site.input', issues);
+    return;
+  }
+  if (!input || typeof input !== 'object') {
+    issues.push('docs.site.input 必须是条目数组或 { root, entries } 对象');
+    return;
+  }
+  validateStringFields(input, ['root'], 'docs.site.input', issues);
+  validateEntrySources(input.entries, 'docs.site.input.entries', issues);
+};
+
+const validateSiteOutput = (output, issues) => {
+  if (typeof output === 'string') {
+    if (!isString(output)) issues.push('docs.site.output 必须是非空字符串或对象');
+    return;
+  }
+  if (!output || typeof output !== 'object') {
+    issues.push('docs.site.output 必须是目录字符串或对象');
+    return;
+  }
+  validateStringFields(
+    output,
+    ['root', 'pages', 'sidebar', 'manifest', 'missing'],
+    'docs.site.output',
+    issues,
+  );
+};
+
+const validateSources = (sources, field, issues) => {
   if (!Array.isArray(sources)) {
-    issues.push('docs.site.sources 必须是数组');
+    issues.push(`docs.site.${field} 必须是数组`);
     return;
   }
   sources.forEach((source, index) => {
     if (!source || !isString(source.dir) || !isString(source.group)) {
-      issues.push(`docs.site.sources[${index}] 需要 dir 与 group`);
+      issues.push(`docs.site.${field}[${index}] 需要 dir 与 group`);
     }
   });
 };
@@ -221,29 +365,206 @@ const validateRoutes = (routes, issues) => {
   }
 };
 
+const validateOverview = (overview, issues) => {
+  if (overview === undefined) return;
+  if (!overview || typeof overview !== 'object') {
+    issues.push('docs.site.overview 必须是对象');
+    return;
+  }
+  if (overview.style !== undefined && !['list', 'gallery'].includes(overview.style)) {
+    issues.push('docs.site.overview.style 必须是 list | gallery');
+  }
+  if (overview.path !== undefined && !isString(overview.path)) {
+    issues.push('docs.site.overview.path 必须是非空字符串');
+  }
+  for (const key of ['title', 'label', 'intro']) {
+    if (overview[key] !== undefined && !isLocalizedText(overview[key])) {
+      issues.push(`docs.site.overview.${key} 必须是字符串或本地化文案`);
+    }
+  }
+};
+
+const validateAreaOverrides = (overrides, index, issues) => {
+  if (overrides === undefined) return;
+  if (!overrides || typeof overrides !== 'object') {
+    issues.push(`docs.site.areas[${index}].groupOverrides 必须是对象`);
+    return;
+  }
+  for (const [slug, label] of Object.entries(overrides)) {
+    if (!isLocalizedText(label)) {
+      issues.push(`docs.site.areas[${index}].groupOverrides.${slug} 必须是本地化文案`);
+    }
+  }
+};
+
+const validateArea = (area, index, issues) => {
+  if (!area || !isString(area.id) || !isString(area.path)) {
+    issues.push(`docs.site.areas[${index}] 需要 id 与 path`);
+    return;
+  }
+  if (!isLocalizedText(area.title)) {
+    issues.push(`docs.site.areas[${index}].title 必须是本地化文案`);
+  }
+  for (const key of ['label', 'intro']) {
+    if (area[key] !== undefined && !isLocalizedText(area[key])) {
+      issues.push(`docs.site.areas[${index}].${key} 必须是本地化文案`);
+    }
+  }
+  if (area.kinds !== undefined && !Array.isArray(area.kinds)) {
+    issues.push(`docs.site.areas[${index}].kinds 必须是数组`);
+  }
+  if (area.slugs !== undefined && !Array.isArray(area.slugs)) {
+    issues.push(`docs.site.areas[${index}].slugs 必须是数组`);
+  }
+  validateAreaOverrides(area.groupOverrides, index, issues);
+};
+
+const validateAreas = (areas, issues) => {
+  if (areas === undefined) return;
+  if (!Array.isArray(areas)) {
+    issues.push('docs.site.areas 必须是数组');
+    return;
+  }
+  areas.forEach((area, index) => validateArea(area, index, issues));
+};
+
+const validateThemePage = (themePage, issues) => {
+  if (themePage === undefined) return;
+  if (!themePage || typeof themePage !== 'object') {
+    issues.push('docs.site.themePage 必须是按语言组织的对象');
+    return;
+  }
+  for (const [locale, page] of Object.entries(themePage)) {
+    if (!page || typeof page !== 'object') {
+      issues.push(`docs.site.themePage.${locale} 必须是对象`);
+      continue;
+    }
+    validateStringFields(
+      page,
+      ['title', 'lead', 'overview'],
+      `docs.site.themePage.${locale}`,
+      issues,
+    );
+    if (!Array.isArray(page.sections)) {
+      issues.push(`docs.site.themePage.${locale}.sections 必须是数组`);
+    }
+  }
+};
+
+const validateSitePaths = (site, issues) => {
+  if (site.output === undefined && site.outDir === undefined) {
+    issues.push('docs.site 需要 output 或 outDir');
+  }
+  if (site.output !== undefined) validateSiteOutput(site.output, issues);
+  validateStringFields(site, ['outDir'], 'docs.site', issues);
+  if (site.input === undefined && site.sources === undefined) {
+    issues.push('docs.site 需要 input 或 sources');
+  }
+  if (site.input !== undefined) validateSiteInput(site.input, issues);
+  if (site.sources !== undefined) validateSources(site.sources, 'sources', issues);
+};
+
+const validateCategory = (key, value, issues) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    issues.push(`docs.site.categories.${key} 必须是对象`);
+    return;
+  }
+  if (!value.label || typeof value.label !== 'object' || Array.isArray(value.label)) {
+    issues.push(`docs.site.categories.${key}.label 必须是按语言组织的对象`);
+  }
+  if (value.order !== undefined && !Number.isFinite(value.order)) {
+    issues.push(`docs.site.categories.${key}.order 必须是数字`);
+  }
+};
+
+const validateCategories = (categories, issues) => {
+  if (categories === undefined) return;
+  if (!categories || typeof categories !== 'object' || Array.isArray(categories)) {
+    issues.push('docs.site.categories 必须是按 key 组织的对象');
+    return;
+  }
+  for (const [key, value] of Object.entries(categories)) validateCategory(key, value, issues);
+};
+
+const validatePlugins = (plugins, issues) => {
+  if (plugins === undefined) return;
+  if (!Array.isArray(plugins)) {
+    issues.push('docs.site.plugins 必须是数组');
+    return;
+  }
+  plugins.forEach((plugin, index) => {
+    if (!plugin || typeof plugin !== 'object' || !isString(plugin.name)) {
+      issues.push(`docs.site.plugins[${index}] 必须是带 name 的插件对象`);
+    }
+  });
+};
+
 const validateSite = (site, issues) => {
   if (!DOC_SITE_IDS.includes(site.siteId)) {
     issues.push(`docs.site.siteId 必须是 ${DOC_SITE_IDS.join(' | ')}`);
   }
-  if (!isString(site.outDir)) issues.push('docs.site.outDir 必须是非空字符串');
-  validateSources(site.sources, issues);
+  validateSitePaths(site, issues);
   if (site.ignore !== undefined && !Array.isArray(site.ignore)) {
     issues.push('docs.site.ignore 必须是字符串数组');
   }
   if (site.components !== undefined && !['local', 'theme'].includes(site.components)) {
     issues.push('docs.site.components 必须是 local | theme');
   }
+  if (site.readmes !== undefined && typeof site.readmes !== 'boolean') {
+    issues.push('docs.site.readmes 必须是布尔值');
+  }
   validateRoutes(site.routes, issues);
+  validateCategories(site.categories, issues);
+  validateOverview(site.overview, issues);
+  validateAreas(site.areas, issues);
+  validateThemePage(site.themePage, issues);
   validateTemplates(site.templates, ['overview', 'theme'], 'docs.site', issues);
+  validatePlugins(site.plugins, issues);
+  if (site.nav !== undefined && !Array.isArray(site.nav)) {
+    issues.push('docs.site.nav 必须是数组');
+  }
+};
+
+const validateCliI18nLocales = (locales, source, fallback, issues) => {
+  if (locales === undefined) return;
+  const valid = Array.isArray(locales) && locales.length > 0 && locales.every(isString);
+  if (!valid) {
+    issues.push('cli.i18n.locales 必须是非空字符串数组');
+    return;
+  }
+  if (!locales.includes(source)) issues.push('cli.i18n.locales 必须包含 source');
+  if (!locales.includes(fallback)) issues.push('cli.i18n.locales 必须包含 default');
+};
+
+const validateCliI18n = (i18n, issues) => {
+  if (!i18n || typeof i18n !== 'object') {
+    issues.push('cli.i18n 必须是对象');
+    return;
+  }
+  validateStringFields(i18n, ['source', 'default', 'dir'], 'cli.i18n', issues);
+  const source = isString(i18n.source) ? i18n.source : 'zh-CN';
+  const fallback = isString(i18n.default) ? i18n.default : 'en-US';
+  validateCliI18nLocales(i18n.locales, source, fallback, issues);
+};
+
+const validateCli = (cli, issues) => {
+  if (!cli || typeof cli !== 'object') {
+    issues.push('cli 必须是对象');
+    return;
+  }
+  if (cli.i18n !== undefined) validateCliI18n(cli.i18n, issues);
 };
 
 export const validateUiloConfig = (config) => {
   if (!config || typeof config !== 'object') return ['uilo.config 必须是对象'];
-  const docs = config.docs;
-  if (docs === undefined) return [];
-  if (!docs || typeof docs !== 'object') return ['docs 必须是对象'];
-
   const issues = [];
+  if (config.cli !== undefined) validateCli(config.cli, issues);
+  const docs = config.docs;
+  if (docs === undefined) return issues;
+  if (!docs || typeof docs !== 'object') {
+    issues.push('docs 必须是对象');
+    return issues;
+  }
   if (!docs.package && !docs.site) issues.push('docs 至少需要 package 或 site');
   if (docs.package) validatePackage(docs.package, issues);
   if (docs.site) validateSite(docs.site, issues);

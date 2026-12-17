@@ -1,6 +1,6 @@
 {
   "name": "@uilo/config",
-  "version": "0.2.1",
+  "version": "0.2.15",
   "description": "Uilo 工程配置唯一入口：构建/测试、lint、规则域与 composeConfig",
   "type": "module",
   "main": "./dist/index.js",
@@ -47,7 +47,8 @@
     "./changelog": "./src/changelog/index.mjs",
     "./test/node": "./src/test/node.mjs",
     "./test/playwright": "./src/test/playwright.mjs",
-    "./test/jest": "./src/test/jest.cjs"
+    "./test/jest": "./src/test/jest.cjs",
+    "./lint/eslint/cli": "./src/lint/eslint.cli.mjs"
   },
   "files": [
     "dist",
@@ -80,16 +81,14 @@
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "@uilo/cli-ci": "^0.1.0"
   },
   "engines": {
     "node": ">=24"
   },
   "packageManager": "pnpm@9.15.0",
   "prettier": "./src/lint/prettier.config.mjs",
-  "bin": {
-    "uilo-ci": "./src/ci.mjs"
-  },
   "repository": {
     "type": "git",
     "url": "https://github.com/UiloOrg/cli-config.git"
@@ -115,6 +114,7 @@
     "stylelint-declaration-strict-value": "^1.10.6",
     "stylelint-order": "^6.0.4",
     "typescript-eslint": "^8.18.2",
+    "v8-to-istanbul": "^9.3.0",
     "vite-plugin-lib-inject-css": "^2.2.2"
   }
 }

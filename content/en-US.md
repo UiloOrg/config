@@ -1,4 +1,4 @@
-The single entry for Uilo engineering configuration: build/test, ESLint/Stylelint/Prettier/tsconfig, rule domains, composition and `uilo-ci`; `uilo-rules` is provided by the separate `@uilo/cli-rules` package.
+The single entry for Uilo engineering configuration: build/test, ESLint/Stylelint/Prettier/tsconfig, rule domains and composition; `uilo-ci` is provided by the separate `@uilo/cli-ci` package and `uilo-rules` by `@uilo/cli-rules`.
 
 ## Usage
 
@@ -63,8 +63,4 @@ export default composeConfig(lintConfig, {
 
 ## Commands
 
-```bash
-pnpm run ci        # uilo-ci: orchestrate the checks already present in this repo
-```
-
-The `uilo-rules` command is provided by `@uilo/cli-rules`.
+The `uilo-ci` command is provided by `@uilo/cli-ci`; the `uilo-rules` command is provided by `@uilo/cli-rules`.
