@@ -43,14 +43,42 @@ export async function e2eCoverageFixture({ context, page }, use, testInfo) {
   const session = await context.newCDPSession(page);
   await session.send('Profiler.enable');
   await session.send('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+  const scripts = [];
+  let pending = Promise.resolve();
+  let detached = false;
+  const collect = () => {
+    pending = pending.then(async () => {
+      if (detached) return undefined;
+      try {
+        const { result } = await session.send('Profiler.takePreciseCoverage');
+        scripts.push(...scriptEntries(result));
+      } catch {
+        // 导航或关闭页面后 CDP 会话可能失效，保留此前已采集数据。
+      }
+      return undefined;
+    });
+    return pending;
+  };
+  const restore = [];
+  for (const method of ['goto', 'reload', 'goBack', 'goForward']) {
+    const original = page[method];
+    if (typeof original !== 'function') continue;
+    const bound = original.bind(page);
+    page[method] = async (...args) => {
+      await collect();
+      return bound(...args);
+    };
+    restore.push(() => {
+      page[method] = original;
+    });
+  }
   try {
     await use();
   } finally {
-    try {
-      const { result } = await session.send('Profiler.takePreciseCoverage');
-      writeRawCoverage(testInfo, scriptEntries(result));
-    } finally {
-      await session.detach().catch(() => undefined);
-    }
+    await collect();
+    detached = true;
+    writeRawCoverage(testInfo, scripts);
+    for (const restoreMethod of restore) restoreMethod();
+    await session.detach().catch(() => undefined);
   }
 }
