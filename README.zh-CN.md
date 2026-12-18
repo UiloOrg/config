@@ -9,7 +9,7 @@
 **何时使用**：新增或调整 Uilo 项目的工具链与共享配置时使用。
 
 - 分类：工程配置
-- 起始版本：0.2.14
+- 起始版本：0.2.18
 - 仓库：[UiloOrg/config](https://github.com/UiloOrg/config)
 - 文档：[uiloorg.github.io/cli/zh-CN/packages/config](https://uiloorg.github.io/cli/zh-CN/packages/config)
 
@@ -19,7 +19,16 @@
 pnpm add @uilo/config
 ```
 
-## 使用
+## 能解决什么
+
+- 子仓不再复制大段 Vite、ESLint、Stylelint、Prettier 与 tsconfig 配置，只引用对应入口。
+- 配置按 plain object 深合并，数组与后续改写通过 `ops(...)` / `composeConfig` 表达，覆盖顺序可预测。
+- 同一套规则域（component、functions、cli、hub 等）供子仓统一引用与校验。
+- 同时提供 `@uilo/config/docs` / `@uilo/config/docs-site` 的类型与 VitePress 配置辅助，文档配置也有单一类型入口。
+
+## 快速开始
+
+### 构建与测试
 
 ```ts
 // vite.config.ts
@@ -27,6 +36,17 @@ import { defineComponentConfig } from '@uilo/config';
 
 export default defineComponentConfig();
 ```
+
+```ts
+// 函数 / hooks 子仓
+import { defineLibraryConfig } from '@uilo/config';
+
+export default defineLibraryConfig();
+```
+
+需要独立 Vitest 配置时使用 [`defineVitestConfig`](#definevitestconfig)；Node 与 Playwright 测试分别使用 `@uilo/config/test/node`、`@uilo/config/test/playwright` 的 [`defineNodeTestConfig`](#definenodetestconfig) / [`defineE2EConfig`](#definee2econfig)。
+
+### 代码规范
 
 ```js
 // eslint.config.mjs
@@ -43,13 +63,6 @@ export { default } from '@uilo/config/lint/stylelint';
 export { default } from '@uilo/config/lint-staged/component';
 ```
 
-```js
-// uilo.config.ts
-import { component } from '@uilo/config/rules';
-
-export default { rules: component };
-```
-
 ```json
 // tsconfig.json
 { "extends": "@uilo/config/tsconfig" }
@@ -59,6 +72,29 @@ export default { rules: component };
 // package.json
 { "prettier": "@uilo/config/prettier" }
 ```
+
+### 工程规则
+
+```ts
+// uilo.config.ts
+import { component } from '@uilo/config/rules';
+
+export default { rules: component };
+```
+
+## 入口速查
+
+| 场景                 | 入口                                             | 说明                                                                                                                        |
+| -------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 构建与通用配置       | `@uilo/config`                                   | `defineComponentConfig`、`defineLibraryConfig`、`defineTokensConfig`、`defineVitestConfig`、`componentSelfAlias` 及组合 API |
+| 仅配置组合           | `@uilo/config/compose`                           | `defineConfig`、`composeConfig`、`ops`、`customize` 等                                                                      |
+| 规则域               | `@uilo/config/rules`                             | `root` / `component` / `functions` / `cli` / `hub` / `shell` / `platform` / `aggregator`                                    |
+| 文档配置类型         | `@uilo/config/docs`                              | `DocsConfig`、`DocsPackageConfig`、`DocsSiteConfig`、`defineUiloConfig` 等                                                  |
+| 文档站 VitePress     | `@uilo/config/docs-site`                         | `defineDocsSiteConfig`、主题、Markdown 与导航辅助                                                                           |
+| ESLint               | `@uilo/config/lint/eslint` / `ui` / `cli`        | 组件库、UI 与 CLI 预设                                                                                                      |
+| Stylelint / Prettier | `@uilo/config/lint/stylelint` / `prettier`       | 共享规范                                                                                                                    |
+| lint-staged          | `@uilo/config/lint-staged/*`                     | `base` / `component` / `frontend`                                                                                           |
+| 测试                 | `@uilo/config/test/node` / `playwright` / `jest` | Node、Playwright 与 Jest 配置辅助                                                                                           |
 
 ## 组合与定制
 
@@ -72,17 +108,74 @@ export default composeConfig(lintConfig, {
 });
 ```
 
-- plain object 深合并；数组默认追加，`ops(...)` 按顺序执行 `append` / `prepend` / `replace` / `remove` / `filter` / `map` / `unique`。
-- 嵌套函数视为值替换，改写用 `customize(fn)`。
-- 插件、类实例、RegExp、Date、Map、Set、循环引用原子替换，不深合并。
+- plain object 深合并；数组默认追加，`ops(...)` 按顺序执行数组操作：
 
-## 域
+| 操作       | 作用                   |
+| ---------- | ---------------------- |
+| `append`   | 在数组末尾追加值       |
+| `prepend`  | 在数组开头追加值       |
+| `replace`  | 用新数组替换当前数组   |
+| `remove`   | 移除匹配项             |
+| `removeBy` | 按字段值移除对象数组项 |
+| `filter`   | 按谓词过滤数组项       |
+| `map`      | 映射数组项             |
+| `unique`   | 去重                   |
 
-`root`、`component`、`functions`、`cli`、`hub`、`shell`、`platform`、`aggregator`。
+- 嵌套函数视为值替换，需要基于原值改写时使用 `customize(fn)`。
+- 插件、类实例、RegExp、Date、Map、Set 与循环引用按值原子替换，不做深合并。
+
+## 规则域
+
+| 域           | 适用场景                 |
+| ------------ | ------------------------ |
+| `root`       | 仓库根级汇总与跨子仓约束 |
+| `component`  | 组件库子仓               |
+| `functions`  | 函数与 Hooks 子仓        |
+| `cli`        | CLI 与工具链子仓         |
+| `hub`        | Hub 服务子仓             |
+| `shell`      | 桌面壳相关子仓           |
+| `platform`   | 平台能力相关子仓         |
+| `aggregator` | 聚合仓 / 站点编排        |
+
+具体规则集可先用 `resolveDomain(rel)` 判断路径域，再由 `defineRulesConfig` 扩展；域定义与校验保持一致。
+
+## 文档配置类型
+
+`@uilo/config/docs` 提供文档生成根类型 [`DocsConfig`](#type-DocsConfig)（字段 `package` 与 `site`），可配合 [`defineUiloConfig`](#defineuiloconfig) 使用：
+
+```ts
+import { defineUiloConfig } from '@uilo/config/docs';
+
+export default defineUiloConfig({
+  docs: {
+    package: {
+      kind: 'component',
+      name: 'UButton',
+      slug: 'button',
+      input: { source: 'src/**/*.{ts,tsx,vue}' },
+    },
+    site: {
+      siteId: 'kit',
+      input: { entries: [{ dir: 'packages/*', group: 'ui' }] },
+      output: { root: 'docs' },
+    },
+  },
+});
+```
+
+字段含义、默认值与完整结构见：
+
+- [`DocsConfig`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsConfig)
+- [`DocsPackageConfig`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsPackageConfig)
+- [`DocsSiteConfig`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsSiteConfig)
+- [`DocsPackageInput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsPackageInput) / [`DocsPackageOutput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsPackageOutput)
+- [`DocsSiteInput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsSiteInput) / [`DocsSiteOutput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsSiteOutput)
+
+文档站构建使用 `@uilo/config/docs-site` 的 [`defineDocsSiteConfig`](#definedocssiteconfig)、[`docsSites`](#type-DocsSiteDefinition)、[`siteUrl`](#siteurl)、[`docsMarkdownConfig`](#docsmarkdownconfig)、[`docsLocaleThemeConfig`](#docslocalethemeconfig) 等；文档生成 CLI 由 [`@uilo/cli-docs`](https://uiloorg.github.io/cli/zh-CN/packages/cli-docs) 提供。
 
 ## 命令
 
-CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则校验命令 `uilo-rules` 由 `@uilo/cli-rules` 提供。
+CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则校验命令 `uilo-rules` 由 `@uilo/cli-rules` 提供。本包只负责配置与类型入口，不再内置这两个 CLI。
 
 ## API
 
@@ -94,9 +187,11 @@ CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则校验命令 `uilo-r
 defineConfig<T>(config: T): T
 ```
 
-| 参数     | 类型 | 默认值 | 说明 |
-| -------- | ---- | ------ | ---- |
-| `config` | `T`  | —      | —    |
+定义配置的类型辅助函数，原样返回配置。
+
+| 参数     | 类型 | 默认值 | 说明       |
+| -------- | ---- | ------ | ---------- |
+| `config` | `T`  | —      | 配置对象。 |
 
 **返回值**：`T`
 
@@ -106,10 +201,12 @@ defineConfig<T>(config: T): T
 composeConfig<T>(base: T, patches: Patch<T>[]): T
 ```
 
-| 参数      | 类型         | 默认值 | 说明 |
-| --------- | ------------ | ------ | ---- |
-| `base`    | `T`          | —      | —    |
-| `patches` | `Patch<T>[]` | —      | —    |
+以 base 为底，按顺序应用所有 patch，返回合并后的新配置。
+
+| 参数      | 类型         | 默认值 | 说明                 |
+| --------- | ------------ | ------ | -------------------- |
+| `base`    | `T`          | —      | 基础配置。           |
+| `patches` | `Patch<T>[]` | —      | 按顺序应用的 patch。 |
 
 **返回值**：`T`
 
@@ -118,6 +215,8 @@ composeConfig<T>(base: T, patches: Patch<T>[]): T
 ```ts
 append<T>(values: T[]): ArrayOp<T>
 ```
+
+在数组末尾追加值。
 
 | 参数     | 类型  | 默认值 | 说明 |
 | -------- | ----- | ------ | ---- |
@@ -131,6 +230,8 @@ append<T>(values: T[]): ArrayOp<T>
 prepend<T>(values: T[]): ArrayOp<T>
 ```
 
+在数组开头追加值。
+
 | 参数     | 类型  | 默认值 | 说明 |
 | -------- | ----- | ------ | ---- |
 | `values` | `T[]` | —      | —    |
@@ -142,6 +243,8 @@ prepend<T>(values: T[]): ArrayOp<T>
 ```ts
 replace<T>(values: T[]): ArrayOp<T>
 ```
+
+用给定值完整替换数组。
 
 | 参数     | 类型  | 默认值 | 说明 |
 | -------- | ----- | ------ | ---- |
@@ -155,6 +258,8 @@ replace<T>(values: T[]): ArrayOp<T>
 remove<T>(values: T[]): ArrayOp<T>
 ```
 
+移除与给定值相等的数组项。
+
 | 参数     | 类型  | 默认值 | 说明 |
 | -------- | ----- | ------ | ---- |
 | `values` | `T[]` | —      | —    |
@@ -167,10 +272,12 @@ remove<T>(values: T[]): ArrayOp<T>
 removeBy<T>(key: keyof T, value: unknown): ArrayOp<T>
 ```
 
-| 参数    | 类型      | 默认值 | 说明 |
-| ------- | --------- | ------ | ---- |
-| `key`   | `keyof T` | —      | —    |
-| `value` | `unknown` | —      | —    |
+按对象字段值移除数组项。
+
+| 参数    | 类型      | 默认值 | 说明               |
+| ------- | --------- | ------ | ------------------ |
+| `key`   | `keyof T` | —      | 用于匹配的字段名。 |
+| `value` | `unknown` | —      | 要移除的字段值。   |
 
 **返回值**：`ArrayOp<T>`
 
@@ -180,9 +287,11 @@ removeBy<T>(key: keyof T, value: unknown): ArrayOp<T>
 filter<T>(predicate: (value: T) => boolean): ArrayOp<T>
 ```
 
-| 参数        | 类型                    | 默认值 | 说明 |
-| ----------- | ----------------------- | ------ | ---- |
-| `predicate` | `(value: T) => boolean` | —      | —    |
+按谓词过滤数组项。
+
+| 参数        | 类型                    | 默认值 | 说明       |
+| ----------- | ----------------------- | ------ | ---------- |
+| `predicate` | `(value: T) => boolean` | —      | 过滤谓词。 |
 
 **返回值**：`ArrayOp<T>`
 
@@ -192,9 +301,11 @@ filter<T>(predicate: (value: T) => boolean): ArrayOp<T>
 map<T>(transform: (value: T) => T): ArrayOp<T>
 ```
 
-| 参数        | 类型              | 默认值 | 说明 |
-| ----------- | ----------------- | ------ | ---- |
-| `transform` | `(value: T) => T` | —      | —    |
+映射数组项。
+
+| 参数        | 类型              | 默认值 | 说明       |
+| ----------- | ----------------- | ------ | ---------- |
+| `transform` | `(value: T) => T` | —      | 映射函数。 |
 
 **返回值**：`ArrayOp<T>`
 
@@ -204,6 +315,8 @@ map<T>(transform: (value: T) => T): ArrayOp<T>
 unique<T>(): ArrayOp<T>
 ```
 
+移除数组重复项。
+
 **返回值**：`ArrayOp<T>`
 
 #### `ops`
@@ -212,9 +325,11 @@ unique<T>(): ArrayOp<T>
 ops<T>(operations: ArrayOp<T>[]): ArrayPatch<T>
 ```
 
-| 参数         | 类型           | 默认值 | 说明 |
-| ------------ | -------------- | ------ | ---- |
-| `operations` | `ArrayOp<T>[]` | —      | —    |
+将多个数组操作组合成一个按顺序执行的 patch。
+
+| 参数         | 类型           | 默认值 | 说明                   |
+| ------------ | -------------- | ------ | ---------------------- |
+| `operations` | `ArrayOp<T>[]` | —      | 按顺序执行的数组操作。 |
 
 **返回值**：`ArrayPatch<T>`
 
@@ -224,9 +339,11 @@ ops<T>(operations: ArrayOp<T>[]): ArrayPatch<T>
 replaceValue<T>(value: T): ValuePatch<T>
 ```
 
-| 参数    | 类型 | 默认值 | 说明 |
-| ------- | ---- | ------ | ---- |
-| `value` | `T`  | —      | —    |
+将目标值替换为指定值，不进行深合并。
+
+| 参数    | 类型 | 默认值 | 说明     |
+| ------- | ---- | ------ | -------- |
+| `value` | `T`  | —      | 替换值。 |
 
 **返回值**：`ValuePatch<T>`
 
@@ -236,9 +353,11 @@ replaceValue<T>(value: T): ValuePatch<T>
 removeKey<T>(keys: (keyof T | string)[]): ObjectPatch<T>
 ```
 
-| 参数   | 类型                    | 默认值 | 说明 |
-| ------ | ----------------------- | ------ | ---- |
-| `keys` | `(keyof T \| string)[]` | —      | —    |
+删除对象上的一个或多个 key。
+
+| 参数   | 类型                    | 默认值 | 说明           |
+| ------ | ----------------------- | ------ | -------------- |
+| `keys` | `(keyof T \| string)[]` | —      | 待删除的 key。 |
 
 **返回值**：`ObjectPatch<T>`
 
@@ -248,9 +367,11 @@ removeKey<T>(keys: (keyof T | string)[]): ObjectPatch<T>
 customize<T>(recipe: (current: T) => T): Customize<T>
 ```
 
-| 参数     | 类型                | 默认值 | 说明 |
-| -------- | ------------------- | ------ | ---- |
-| `recipe` | `(current: T) => T` | —      | —    |
+基于当前配置值执行自定义改写函数。
+
+| 参数     | 类型                | 默认值 | 说明                         |
+| -------- | ------------------- | ------ | ---------------------------- |
+| `recipe` | `(current: T) => T` | —      | 接收当前值并返回新值的函数。 |
 
 **返回值**：`Customize<T>`
 
@@ -260,10 +381,12 @@ customize<T>(recipe: (current: T) => T): Customize<T>
 docsSiteLink(siteId: DocSiteId, locale?: string): string
 ```
 
-| 参数      | 类型        | 默认值 | 说明 |
-| --------- | ----------- | ------ | ---- |
-| `siteId`  | `DocSiteId` | —      | —    |
-| `locale?` | `string`    | —      | —    |
+生成指定站点与语言的文档站根链接。
+
+| 参数      | 类型        | 默认值 | 说明       |
+| --------- | ----------- | ------ | ---------- |
+| `siteId`  | `DocSiteId` | —      | 站点标识。 |
+| `locale?` | `string`    | —      | 目标语言。 |
 
 **返回值**：`string`
 
@@ -273,9 +396,11 @@ docsSiteLink(siteId: DocSiteId, locale?: string): string
 docsMarkdownConfig(overrides?: Record<string, unknown>): Record<string, unknown>
 ```
 
-| 参数         | 类型                      | 默认值 | 说明 |
-| ------------ | ------------------------- | ------ | ---- |
-| `overrides?` | `Record<string, unknown>` | —      | —    |
+生成文档站 Markdown 配置。
+
+| 参数         | 类型                      | 默认值 | 说明       |
+| ------------ | ------------------------- | ------ | ---------- |
+| `overrides?` | `Record<string, unknown>` | —      | 覆盖配置。 |
 
 **返回值**：`Record<string, unknown>`
 
@@ -285,10 +410,12 @@ docsMarkdownConfig(overrides?: Record<string, unknown>): Record<string, unknown>
 docsLocaleThemeConfig(locale?: string, overrides?: Record<string, unknown>): Record<string, unknown>
 ```
 
-| 参数         | 类型                      | 默认值 | 说明 |
-| ------------ | ------------------------- | ------ | ---- |
-| `locale?`    | `string`                  | —      | —    |
-| `overrides?` | `Record<string, unknown>` | —      | —    |
+生成指定语言的 VitePress 主题配置。
+
+| 参数         | 类型                      | 默认值 | 说明           |
+| ------------ | ------------------------- | ------ | -------------- |
+| `locale?`    | `string`                  | —      | 目标语言。     |
+| `overrides?` | `Record<string, unknown>` | —      | 主题配置覆盖。 |
 
 **返回值**：`Record<string, unknown>`
 
@@ -298,10 +425,12 @@ docsLocaleThemeConfig(locale?: string, overrides?: Record<string, unknown>): Rec
 docsSiteSwitcher(siteId: DocSiteId, locale: string): DocsNavItem
 ```
 
-| 参数     | 类型        | 默认值 | 说明 |
-| -------- | ----------- | ------ | ---- |
-| `siteId` | `DocSiteId` | —      | —    |
-| `locale` | `string`    | —      | —    |
+生成站点切换导航项。
+
+| 参数     | 类型        | 默认值 | 说明           |
+| -------- | ----------- | ------ | -------------- |
+| `siteId` | `DocSiteId` | —      | 当前站点标识。 |
+| `locale` | `string`    | —      | 目标语言。     |
 
 **返回值**：`DocsNavItem`
 
@@ -311,9 +440,11 @@ docsSiteSwitcher(siteId: DocSiteId, locale: string): DocsNavItem
 defineDocsSiteConfig(options: DocsSiteConfigOptions): DocsSiteConfigResult
 ```
 
-| 参数      | 类型                    | 默认值 | 说明 |
-| --------- | ----------------------- | ------ | ---- |
-| `options` | `DocsSiteConfigOptions` | —      | —    |
+定义 VitePress 文档站配置。
+
+| 参数      | 类型                    | 默认值 | 说明             |
+| --------- | ----------------------- | ------ | ---------------- |
+| `options` | `DocsSiteConfigOptions` | —      | 文档站配置选项。 |
 
 **返回值**：`DocsSiteConfigResult`
 
@@ -323,9 +454,11 @@ defineDocsSiteConfig(options: DocsSiteConfigOptions): DocsSiteConfigResult
 defineUiloConfig<T extends UiloConfig>(config: T): T
 ```
 
-| 参数     | 类型 | 默认值 | 说明 |
-| -------- | ---- | ------ | ---- |
-| `config` | `T`  | —      | —    |
+定义 `uilo.config` 的类型辅助函数，原样返回配置。
+
+| 参数     | 类型 | 默认值 | 说明       |
+| -------- | ---- | ------ | ---------- |
+| `config` | `T`  | —      | 配置对象。 |
 
 **返回值**：`T`
 
@@ -335,9 +468,11 @@ defineUiloConfig<T extends UiloConfig>(config: T): T
 findUiloConfig(root: string): string | null
 ```
 
-| 参数   | 类型     | 默认值 | 说明 |
-| ------ | -------- | ------ | ---- |
-| `root` | `string` | —      | —    |
+从目录向上查找 `uilo.config.*`。
+
+| 参数   | 类型     | 默认值 | 说明       |
+| ------ | -------- | ------ | ---------- |
+| `root` | `string` | —      | 起始目录。 |
 
 **返回值**：`string | null`
 
@@ -347,10 +482,12 @@ findUiloConfig(root: string): string | null
 loadUiloConfig(root: string, options?: { fresh?: boolean }): LoadedUiloConfig
 ```
 
-| 参数       | 类型                  | 默认值 | 说明 |
-| ---------- | --------------------- | ------ | ---- |
-| `root`     | `string`              | —      | —    |
-| `options?` | `{ fresh?: boolean }` | —      | —    |
+查找、加载并校验 `uilo.config.*`，带缓存与兼容警告。
+
+| 参数       | 类型                  | 默认值 | 说明                                   |
+| ---------- | --------------------- | ------ | -------------------------------------- |
+| `root`     | `string`              | —      | 起始目录。                             |
+| `options?` | `{ fresh?: boolean }` | —      | 加载选项；`fresh` 为 true 时忽略缓存。 |
 
 **返回值**：`LoadedUiloConfig`
 
@@ -360,9 +497,11 @@ loadUiloConfig(root: string, options?: { fresh?: boolean }): LoadedUiloConfig
 clearUiloConfigCache(root?: string): void
 ```
 
-| 参数    | 类型     | 默认值 | 说明 |
-| ------- | -------- | ------ | ---- |
-| `root?` | `string` | —      | —    |
+清除指定目录或全部配置加载缓存。
+
+| 参数    | 类型     | 默认值 | 说明                       |
+| ------- | -------- | ------ | -------------------------- |
+| `root?` | `string` | —      | 目标目录；省略时清空全部。 |
 
 **返回值**：`void`
 
@@ -372,9 +511,11 @@ clearUiloConfigCache(root?: string): void
 validateUiloConfig(config: UiloConfig): string[]
 ```
 
-| 参数     | 类型         | 默认值 | 说明 |
-| -------- | ------------ | ------ | ---- |
-| `config` | `UiloConfig` | —      | —    |
+校验 `uilo.config` 结构，返回错误信息列表。
+
+| 参数     | 类型         | 默认值 | 说明         |
+| -------- | ------------ | ------ | ------------ |
+| `config` | `UiloConfig` | —      | 待校验配置。 |
 
 **返回值**：`string[]`
 
@@ -384,10 +525,12 @@ validateUiloConfig(config: UiloConfig): string[]
 getDocsSite(siteId: DocSiteId, overrides?: Partial<DocsSiteDefinition>): DocsSiteDefinition
 ```
 
-| 参数         | 类型                          | 默认值 | 说明 |
-| ------------ | ----------------------------- | ------ | ---- |
-| `siteId`     | `DocSiteId`                   | —      | —    |
-| `overrides?` | `Partial<DocsSiteDefinition>` | —      | —    |
+读取站点定义并合并覆盖项。
+
+| 参数         | 类型                          | 默认值 | 说明             |
+| ------------ | ----------------------------- | ------ | ---------------- |
+| `siteId`     | `DocSiteId`                   | —      | 站点标识。       |
+| `overrides?` | `Partial<DocsSiteDefinition>` | —      | 需要覆盖的字段。 |
 
 **返回值**：`DocsSiteDefinition`
 
@@ -397,12 +540,14 @@ getDocsSite(siteId: DocSiteId, overrides?: Partial<DocsSiteDefinition>): DocsSit
 siteUrl(siteId: DocSiteId, pathName?: string, locale?: string, overrides?: Partial<DocsSiteDefinition>): string
 ```
 
-| 参数         | 类型                          | 默认值 | 说明 |
-| ------------ | ----------------------------- | ------ | ---- |
-| `siteId`     | `DocSiteId`                   | —      | —    |
-| `pathName?`  | `string`                      | —      | —    |
-| `locale?`    | `string`                      | —      | —    |
-| `overrides?` | `Partial<DocsSiteDefinition>` | —      | —    |
+生成文档站目标 URL。
+
+| 参数         | 类型                          | 默认值 | 说明               |
+| ------------ | ----------------------------- | ------ | ------------------ |
+| `siteId`     | `DocSiteId`                   | —      | 站点标识。         |
+| `pathName?`  | `string`                      | —      | 站内路径。         |
+| `locale?`    | `string`                      | —      | 语言，默认 en-US。 |
+| `overrides?` | `Partial<DocsSiteDefinition>` | —      | 站点定义覆盖。     |
 
 **返回值**：`string`
 
@@ -424,9 +569,9 @@ defineComponentConfig(options?: ComponentConfigOptions): UserConfig
 
 基础组件统一的 Vite 库构建与 Vitest 配置。
 
-| 参数       | 类型                     | 默认值 | 说明 |
-| ---------- | ------------------------ | ------ | ---- |
-| `options?` | `ComponentConfigOptions` | —      | —    |
+| 参数       | 类型                     | 默认值 | 说明             |
+| ---------- | ------------------------ | ------ | ---------------- |
+| `options?` | `ComponentConfigOptions` | —      | 构建与测试选项。 |
 
 **返回值**：`UserConfig`
 
@@ -438,9 +583,9 @@ defineLibraryConfig(options?: LibraryConfigOptions): UserConfig
 
 函数与 hooks 的统一测试配置；构建由子仓 tsc 或 Vite 自行选择。
 
-| 参数       | 类型                   | 默认值 | 说明 |
-| ---------- | ---------------------- | ------ | ---- |
-| `options?` | `LibraryConfigOptions` | —      | —    |
+| 参数       | 类型                   | 默认值 | 说明             |
+| ---------- | ---------------------- | ------ | ---------------- |
+| `options?` | `LibraryConfigOptions` | —      | 构建与测试选项。 |
 
 **返回值**：`UserConfig`
 
@@ -452,9 +597,9 @@ defineTokensConfig(options?: TokensConfigOptions): UserConfig
 
 tokens 样式库的统一 Vite 构建与测试配置。
 
-| 参数       | 类型                  | 默认值 | 说明 |
-| ---------- | --------------------- | ------ | ---- |
-| `options?` | `TokensConfigOptions` | —      | —    |
+| 参数       | 类型                  | 默认值 | 说明             |
+| ---------- | --------------------- | ------ | ---------------- |
+| `options?` | `TokensConfigOptions` | —      | 构建与测试选项。 |
 
 **返回值**：`UserConfig`
 
@@ -466,9 +611,9 @@ defineVitestConfig(options?: VitestConfigOptions): UserConfig
 
 独立 Vitest 配置，供保留 vitest.config.ts 的子仓使用。
 
-| 参数       | 类型                  | 默认值 | 说明 |
-| ---------- | --------------------- | ------ | ---- |
-| `options?` | `VitestConfigOptions` | —      | —    |
+| 参数       | 类型                  | 默认值 | 说明          |
+| ---------- | --------------------- | ------ | ------------- |
+| `options?` | `VitestConfigOptions` | —      | Vitest 选项。 |
 
 **返回值**：`UserConfig`
 
@@ -478,9 +623,11 @@ defineVitestConfig(options?: VitestConfigOptions): UserConfig
 defineRulesConfig<T extends RulesConfig>(config: T): T
 ```
 
-| 参数     | 类型 | 默认值 | 说明 |
-| -------- | ---- | ------ | ---- |
-| `config` | `T`  | —      | —    |
+定义规则配置的类型辅助函数。
+
+| 参数     | 类型 | 默认值 | 说明       |
+| -------- | ---- | ------ | ---------- |
+| `config` | `T`  | —      | 规则配置。 |
 
 **返回值**：`T`
 
@@ -490,9 +637,11 @@ defineRulesConfig<T extends RulesConfig>(config: T): T
 resolveDomain(rel: string): string | null
 ```
 
-| 参数  | 类型     | 默认值 | 说明 |
-| ----- | -------- | ------ | ---- |
-| `rel` | `string` | —      | —    |
+根据相对路径解析所属规则域。
+
+| 参数  | 类型     | 默认值 | 说明       |
+| ----- | -------- | ------ | ---------- |
+| `rel` | `string` | —      | 相对路径。 |
 
 **返回值**：`string | null`
 
@@ -502,9 +651,11 @@ resolveDomain(rel: string): string | null
 defineNodeTestConfig(options?: Record<string, unknown>): Record<string, unknown>
 ```
 
-| 参数       | 类型                      | 默认值 | 说明 |
-| ---------- | ------------------------- | ------ | ---- |
-| `options?` | `Record<string, unknown>` | —      | —    |
+生成 Node 测试配置。
+
+| 参数       | 类型                      | 默认值 | 说明             |
+| ---------- | ------------------------- | ------ | ---------------- |
+| `options?` | `Record<string, unknown>` | —      | 测试配置覆盖项。 |
 
 **返回值**：`Record<string, unknown>`
 
@@ -514,9 +665,11 @@ defineNodeTestConfig(options?: Record<string, unknown>): Record<string, unknown>
 defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 ```
 
-| 参数       | 类型               | 默认值 | 说明 |
-| ---------- | ------------------ | ------ | ---- |
-| `options?` | `E2EConfigOptions` | —      | —    |
+生成 Playwright E2E 测试配置。
+
+| 参数       | 类型               | 默认值 | 说明           |
+| ---------- | ------------------ | ------ | -------------- |
+| `options?` | `E2EConfigOptions` | —      | E2E 配置选项。 |
 
 **返回值**：`Record<string, unknown>`
 
@@ -524,20 +677,20 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 
 | 变量               | 类型                                            | 值  | 说明                                                                                                          |
 | ------------------ | ----------------------------------------------- | --- | ------------------------------------------------------------------------------------------------------------- |
-| `docsCodeTheme`    | `{ light: 'github-dark'; dark: 'github-dark' }` | —   | —                                                                                                             |
-| `docsSearchConfig` | `Record<string, unknown>`                       | —   | —                                                                                                             |
-| `DOC_KINDS`        | `DocKind[]`                                     | —   | —                                                                                                             |
-| `DOC_SITE_IDS`     | `DocSiteId[]`                                   | —   | —                                                                                                             |
-| `docsSites`        | `Record<DocSiteId, DocsSiteDefinition>`         | —   | —                                                                                                             |
-| `root`             | `RulesConfig`                                   | —   | —                                                                                                             |
-| `component`        | `RulesConfig`                                   | —   | —                                                                                                             |
-| `functions`        | `RulesConfig`                                   | —   | —                                                                                                             |
-| `cli`              | `RulesConfig`                                   | —   | —                                                                                                             |
-| `hub`              | `RulesConfig`                                   | —   | —                                                                                                             |
-| `shell`            | `RulesConfig`                                   | —   | —                                                                                                             |
-| `platform`         | `RulesConfig`                                   | —   | —                                                                                                             |
-| `aggregator`       | `RulesConfig`                                   | —   | —                                                                                                             |
-| `domains`          | `Record<string, RulesConfig>`                   | —   | —                                                                                                             |
+| `docsCodeTheme`    | `{ light: 'github-dark'; dark: 'github-dark' }` | —   | 代码高亮主题配置（light / dark）。                                                                            |
+| `docsSearchConfig` | `Record<string, unknown>`                       | —   | 默认文档站搜索配置（VitePress local provider）。                                                              |
+| `DOC_KINDS`        | `DocKind[]`                                     | —   | 所有文档类型常量。                                                                                            |
+| `DOC_SITE_IDS`     | `DocSiteId[]`                                   | —   | 所有合法站点标识常量。                                                                                        |
+| `docsSites`        | `Record<DocSiteId, DocsSiteDefinition>`         | —   | 文档站定义表。                                                                                                |
+| `root`             | `RulesConfig`                                   | —   | 根域规则集。                                                                                                  |
+| `component`        | `RulesConfig`                                   | —   | 组件域规则集。                                                                                                |
+| `functions`        | `RulesConfig`                                   | —   | 函数与 hooks 域规则集。                                                                                       |
+| `cli`              | `RulesConfig`                                   | —   | CLI 域规则集。                                                                                                |
+| `hub`              | `RulesConfig`                                   | —   | Hub 域规则集。                                                                                                |
+| `shell`            | `RulesConfig`                                   | —   | 桌面壳域规则集。                                                                                              |
+| `platform`         | `RulesConfig`                                   | —   | 平台能力域规则集。                                                                                            |
+| `aggregator`       | `RulesConfig`                                   | —   | 聚合仓域规则集。                                                                                              |
+| `domains`          | `Record<string, RulesConfig>`                   | —   | 所有域规则集的映射。                                                                                          |
 | `base`             | `object`                                        | —   | —                                                                                                             |
 | `frontend`         | `object`                                        | —   | —                                                                                                             |
 | `pureDisplay`      | `object`                                        | —   | 展示组件纯净性规则段。UI 组件包通过 `@uilo/config/lint/eslint/ui` （base + 本段）接入，避免各包重复维护规则。 |
@@ -546,47 +699,61 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 
 #### `RulesConfig`
 
-| 字段       | 类型       | 默认值 | 说明 |
-| ---------- | ---------- | ------ | ---- |
-| `always`   | `string[]` | `—`    | —    |
-| `resident` | `string[]` | `—`    | —    |
+规则域配置：始终加载与常驻规则项。
+
+| 字段       | 类型       | 默认值 | 说明               |
+| ---------- | ---------- | ------ | ------------------ |
+| `always`   | `string[]` | `—`    | 始终加载的规则项。 |
+| `resident` | `string[]` | `—`    | 常驻规则项。       |
 
 #### `ArrayOp`
 
-| 字段      | 类型   | 默认值 | 说明 |
-| --------- | ------ | ------ | ---- |
-| `$op`     | `true` | `—`    | —    |
-| `values?` | `T[]`  | `—`    | —    |
+单个数组操作指令。
+
+| 字段      | 类型   | 默认值 | 说明                                                   |
+| --------- | ------ | ------ | ------------------------------------------------------ |
+| `$op`     | `true` | `—`    | 操作标记。                                             |
+| `values?` | `T[]`  | `—`    | 操作所携带的值（如 append/prepend/replace 的目标值）。 |
 
 #### `ArrayPatch`
 
-| 字段          | 类型           | 默认值 | 说明 |
-| ------------- | -------------- | ------ | ---- |
-| `$arrayPatch` | `true`         | `—`    | —    |
-| `operations`  | `ArrayOp<T>[]` | `—`    | —    |
+按顺序执行的数组操作序列。
+
+| 字段          | 类型           | 默认值 | 说明                     |
+| ------------- | -------------- | ------ | ------------------------ |
+| `$arrayPatch` | `true`         | `—`    | 数组 patch 标记。        |
+| `operations`  | `ArrayOp<T>[]` | `—`    | 待按顺序执行的数组操作。 |
 
 #### `ValuePatch`
 
-| 字段          | 类型   | 默认值 | 说明 |
-| ------------- | ------ | ------ | ---- |
-| `$valuePatch` | `true` | `—`    | —    |
-| `value`       | `T`    | `—`    | —    |
+用新值原子替换目标值。
+
+| 字段          | 类型   | 默认值 | 说明             |
+| ------------- | ------ | ------ | ---------------- |
+| `$valuePatch` | `true` | `—`    | 值 patch 标记。  |
+| `value`       | `T`    | `—`    | 替换后的完整值。 |
 
 #### `ObjectPatch`
 
-| 字段           | 类型                    | 默认值 | 说明 |
-| -------------- | ----------------------- | ------ | ---- |
-| `$objectPatch` | `true`                  | `—`    | —    |
-| `keys`         | `(keyof T \| string)[]` | `—`    | —    |
+删除对象上的指定 key。
+
+| 字段           | 类型                    | 默认值 | 说明                |
+| -------------- | ----------------------- | ------ | ------------------- |
+| `$objectPatch` | `true`                  | `—`    | 对象 patch 标记。   |
+| `keys`         | `(keyof T \| string)[]` | `—`    | 待删除的 key 列表。 |
 
 #### `Customize`
 
-| 字段         | 类型                | 默认值 | 说明 |
-| ------------ | ------------------- | ------ | ---- |
-| `$customize` | `true`              | `—`    | —    |
-| `recipe`     | `(current: T) => T` | `—`    | —    |
+基于当前值执行自定义改写。
+
+| 字段         | 类型                | 默认值 | 说明                         |
+| ------------ | ------------------- | ------ | ---------------------------- |
+| `$customize` | `true`              | `—`    | 自定义改写标记。             |
+| `recipe`     | `(current: T) => T` | `—`    | 接收当前值并返回新值的函数。 |
 
 #### `Patch`
+
+可传给 `composeConfig` 的 patch 类型。
 
 ```ts
 | T
@@ -601,38 +768,81 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 
 #### `DocsNavItem`
 
-| 字段     | 类型            | 默认值 | 说明 |
-| -------- | --------------- | ------ | ---- |
-| `text`   | `string`        | `—`    | —    |
-| `link?`  | `string`        | `—`    | —    |
-| `items?` | `DocsNavItem[]` | `—`    | —    |
+文档站导航项。
+
+| 字段     | 类型            | 默认值 | 说明           |
+| -------- | --------------- | ------ | -------------- |
+| `text`   | `string`        | `—`    | 导航显示文本。 |
+| `link?`  | `string`        | `—`    | 跳转链接。     |
+| `items?` | `DocsNavItem[]` | `—`    | 子级导航项。   |
+
+#### `DocsLocalizedText`
+
+文档站本地化文本。
+
+```ts
+string | Record<string, string>;
+```
+
+#### `DocsFooterOptions`
+
+文档站页脚配置。
+
+| 字段         | 类型                | 默认值 | 说明                       |
+| ------------ | ------------------- | ------ | -------------------------- |
+| `message?`   | `DocsLocalizedText` | `—`    | 页脚说明，支持按语言映射。 |
+| `copyright?` | `DocsLocalizedText` | `—`    | 版权信息，支持按语言映射。 |
+
+#### `DocsEditLinkOptions`
+
+文档站编辑链接配置。
+
+| 字段      | 类型                | 默认值 | 说明                       |
+| --------- | ------------------- | ------ | -------------------------- |
+| `pattern` | `string`            | `—`    | 仓库编辑地址模板。         |
+| `text?`   | `DocsLocalizedText` | `—`    | 链接文案，支持按语言映射。 |
 
 #### `DocsSiteConfigOptions`
 
-| 字段           | 类型                            | 默认值 | 说明 |
-| -------------- | ------------------------------- | ------ | ---- |
-| `siteId`       | `DocSiteId`                     | `—`    | —    |
-| `title`        | `string`                        | `—`    | —    |
-| `description?` | `string`                        | `—`    | —    |
-| `nav?`         | `Record<string, DocsNavItem[]>` | `—`    | —    |
-| `sidebar?`     | `Record<string, unknown[]>`     | `—`    | —    |
-| `themeConfig?` | `Record<string, unknown>`       | `—`    | —    |
-| `locales?`     | `Record<string, unknown>`       | `—`    | —    |
+文档站 VitePress 配置选项。
+
+| 字段           | 类型                                                                                | 默认值 | 说明                                       |
+| -------------- | ----------------------------------------------------------------------------------- | ------ | ------------------------------------------ |
+| `siteId`       | `DocSiteId`                                                                         | `—`    | 站点标识。                                 |
+| `title`        | `string`                                                                            | `—`    | 站点标题。                                 |
+| `description?` | `DocsLocalizedText`                                                                 | `—`    | 站点描述，支持按语言映射。                 |
+| `nav?`         | `Record<string, DocsNavItem[]>`                                                     | `—`    | 各语言顶部导航。                           |
+| `sidebar?`     | `Record<string, Record<string, unknown[]>>`                                         | `—`    | 各语言侧栏配置，值按 locale 映射到侧栏键。 |
+| `themeConfig?` | `Record<string, unknown>`                                                           | `—`    | 自定义主题配置覆盖。                       |
+| `locales?`     | `Record<string, Record<string, unknown>>`                                           | `—`    | 各语言 VitePress locale 覆盖。             |
+| `editLink?`    | `DocsEditLinkOptions \| false \| null \| ((locale: string) => DocsEditLinkOptions)` | `—`    | 编辑链接配置；false 关闭。                 |
+| `footer?`      | `DocsLocalizedText \| DocsFooterOptions`                                            | `—`    | 页脚配置。                                 |
+| `logo?`        | `Record<string, unknown>`                                                           | `—`    | 站点 logo 配置。                           |
+| `favicon?`     | `string`                                                                            | `—`    | 相对站点 base 的 favicon 路径。            |
+| `head?`        | `unknown[]`                                                                         | `—`    | 完整自定义 head 配置；提供后覆盖默认值。   |
+| `headExtra?`   | `unknown[]`                                                                         | `—`    | 追加到默认 head 的条目。                   |
+| `markdown?`    | `Record<string, unknown>`                                                           | `—`    | 站点 Markdown 配置覆盖。                   |
+| `srcExclude?`  | `string[]`                                                                          | `—`    | 追加的源码排除模式。                       |
 
 #### `DocsSiteConfigResult`
 
-| 字段           | 类型                      | 默认值 | 说明 |
-| -------------- | ------------------------- | ------ | ---- |
-| `lang`         | `string`                  | `—`    | —    |
-| `title`        | `string`                  | `—`    | —    |
-| `description?` | `string`                  | `—`    | —    |
-| `base`         | `string`                  | `—`    | —    |
-| `cleanUrls`    | `boolean`                 | `—`    | —    |
-| `srcExclude`   | `string[]`                | `—`    | —    |
-| `themeConfig`  | `Record<string, unknown>` | `—`    | —    |
-| `locales`      | `Record<string, unknown>` | `—`    | —    |
+文档站 VitePress 配置结果。
+
+| 字段           | 类型                      | 默认值 | 说明                              |
+| -------------- | ------------------------- | ------ | --------------------------------- |
+| `lang`         | `string`                  | `—`    | VitePress html lang，固定 en-US。 |
+| `title`        | `string`                  | `—`    | 站点标题。                        |
+| `description?` | `string`                  | `—`    | 站点描述。                        |
+| `base`         | `string`                  | `—`    | 站点 base 路径。                  |
+| `cleanUrls`    | `boolean`                 | `—`    | 是否启用 cleanUrls。              |
+| `head`         | `unknown[]`               | `—`    | 完整 head 配置。                  |
+| `srcExclude`   | `string[]`                | `—`    | 源码排除模式。                    |
+| `themeConfig`  | `Record<string, unknown>` | `—`    | 合并后的主题配置。                |
+| `locales`      | `Record<string, unknown>` | `—`    | 各语言配置。                      |
 
 #### `DocKind`
+
+文档类型：组件、函数库、CLI 与指南。
 
 ```ts
 'component' | 'library' | 'cli' | 'guide';
@@ -640,11 +850,15 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 
 #### `DocSiteId`
 
+文档站标识：聚合根站与各域子站。
+
 ```ts
 'root' | 'kit' | 'cli' | 'runtime' | 'platform';
 ```
 
 #### `LocalizedText`
+
+本地化文案：单语言字符串或 `{ 'zh-CN': string; 'en-US'?: string }`。
 
 ```ts
 string | { 'zh-CN': string; 'en-US'?: string }
@@ -652,11 +866,15 @@ string | { 'zh-CN': string; 'en-US'?: string }
 
 #### `PathPattern`
 
+文件路径、目录或 glob 路径（可为多个 pattern，`!` 开头表示排除）。
+
 ```ts
 string | string[]
 ```
 
 #### `LocalizedPaths`
+
+多语言路径配置：路径/glob 或按语言分别配置的对象。
 
 ```ts
 PathPattern | Record<string, PathPattern>;
@@ -664,133 +882,137 @@ PathPattern | Record<string, PathPattern>;
 
 #### `LocalizedOutputPaths`
 
+输出路径配置：单个字符串（可含 `{locale}`）或按语言配置的文件路径。
+
 ```ts
 string | Record<string, string>;
 ```
 
 #### `DocsPackageInput`
 
-| 字段           | 类型                                           | 默认值 | 说明                                                    |
-| -------------- | ---------------------------------------------- | ------ | ------------------------------------------------------- |
-| `root?`        | `string`                                       | `—`    | 所有相对路径的基准目录，默认包目录。                    |
-| `packageJson?` | `PathPattern`                                  | `—`    | package.json 文件路径或 glob（需唯一匹配）。            |
-| `meta?`        | `PathPattern`                                  | `—`    | 元数据文件路径或 glob（需唯一匹配）。                   |
-| `entry?`       | `PathPattern`                                  | `—`    | API 或 CLI 入口文件路径或 glob（需唯一匹配）。          |
-| `cli?`         | `PathPattern`                                  | `—`    | CLI 入口文件路径或 glob；多个匹配时合并命令并检查重名。 |
-| `source?`      | `PathPattern`                                  | `—`    | API / 组件 / TSDoc 源码路径或 glob。                    |
-| `types?`       | `PathPattern`                                  | `—`    | 类型声明路径或 glob，优先级高于 source。                |
-| `examples?`    | `LocalizedPaths`                               | `—`    | 示例源码；支持 locale 后缀约定或按语言分别配置。        |
-| `gallery?`     | `LocalizedPaths`                               | `—`    | 概览画廊示例，按语言配置。                              |
-| `content?`     | `LocalizedPaths`                               | `—`    | 文档正文，多文件按顺序拼接；首段作为描述。              |
-| `i18n?`        | `LocalizedPaths`                               | `—`    | 组件 / 库 i18n JSON，多文件按顺序合并。                 |
-| `cliLocales?`  | `LocalizedPaths`                               | `—`    | CLI 文案 JSON，多文件按顺序合并。                       |
-| `templates?`   | `{ readme?: PathPattern; page?: PathPattern }` | `—`    | README 与页面 EJS 模板路径。                            |
+包级文档输入角色配置；各字段互不混用，未配置时使用默认路径。
+
+| 字段           | 类型                                           | 默认值 | 说明                                                                                              |
+| -------------- | ---------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
+| `root?`        | `string`                                       | `—`    | 其它输入路径的基准目录，默认包目录。                                                              |
+| `packageJson?` | `PathPattern`                                  | `—`    | package.json 文件路径或 glob，需唯一匹配；默认 package.json。                                     |
+| `meta?`        | `PathPattern`                                  | `—`    | 元数据文件（.ts / .json）路径或 glob，需唯一匹配；默认回退 src/meta.ts、meta.json、package.json。 |
+| `entry?`       | `PathPattern`                                  | `—`    | API 或 CLI 入口文件路径或 glob，需唯一匹配；默认从 exports / bin / src/index.* 推导。             |
+| `cli?`         | `PathPattern`                                  | `—`    | CLI 入口路径或 glob，可多个；多个入口合并命令并检查重名；默认回退 entry / bin。                   |
+| `source?`      | `PathPattern`                                  | `—`    | API / 组件 / TSDoc 源码路径或 glob；默认读取 src/** 下的源码文件。                                |
+| `types?`       | `PathPattern`                                  | `—`    | 类型声明路径或 glob，优先级高于 source；默认可选且自动从源码识别。                                |
+| `examples?`    | `LocalizedPaths`                               | `—`    | 示例源码；支持 locale 后缀约定或按语言分别配置；默认 examples/*.vue。                             |
+| `gallery?`     | `LocalizedPaths`                               | `—`    | 概览画廊示例，按语言配置单个 Vue 文件；默认 gallery/GalleryDemo*.vue。                            |
+| `content?`     | `LocalizedPaths`                               | `—`    | 文档正文；多文件按匹配顺序拼接，首段作为描述；默认 content/{locale}.md。                          |
+| `i18n?`        | `LocalizedPaths`                               | `—`    | 组件 / 库 i18n JSON；多文件按顺序合并，允许暂时缺少某语言文件；默认 src/i18n/{locale}.json。      |
+| `cliLocales?`  | `LocalizedPaths`                               | `—`    | CLI 文案 JSON；多文件按顺序合并，允许暂时缺少某语言文件；默认 locales/{locale}.json。             |
+| `templates?`   | `{ readme?: PathPattern; page?: PathPattern }` | `—`    | README 与非组件页面的 EJS 模板路径；默认不启用模板。                                              |
 
 #### `DocsPackageOutput`
 
-| 字段      | 类型                   | 默认值 | 说明                                                                            |
-| --------- | ---------------------- | ------ | ------------------------------------------------------------------------------- |
-| `root?`   | `string`               | `—`    | 所有相对路径的基准目录，默认包目录。                                            |
-| `readme?` | `LocalizedOutputPaths` | `—`    | 按语言配置 README 文件路径（字符串需包含 {locale}），或使用 {locale} 语言对象。 |
+包级 README 输出配置。
+
+| 字段      | 类型                   | 默认值 | 说明                                                                                                                 |
+| --------- | ---------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
+| `root?`   | `string`               | `—`    | 所有相对输出路径的基准目录，默认包目录。                                                                             |
+| `readme?` | `LocalizedOutputPaths` | `—`    | 按语言配置 README 路径（字符串需含 {locale}）或 `{ 'zh-CN': ..., 'en-US': ... }`；默认 README.md / README.zh-CN.md。 |
 
 #### `ReadmeBanner`
 
-| 字段     | 类型     | 默认值 | 说明 |
-| -------- | -------- | ------ | ---- |
-| `light?` | `string` | `—`    | —    |
-| `dark?`  | `string` | `—`    | —    |
-| `alt?`   | `string` | `—`    | —    |
-| `width?` | `number` | `—`    | —    |
+README 顶部横幅图片配置。
+
+| 字段     | 类型     | 默认值 | 说明                   |
+| -------- | -------- | ------ | ---------------------- |
+| `light?` | `string` | `—`    | 浅色模式图片 URL。     |
+| `dark?`  | `string` | `—`    | 深色模式图片 URL。     |
+| `alt?`   | `string` | `—`    | 图片替代文本。         |
+| `width?` | `number` | `—`    | 横幅显示宽度（像素）。 |
 
 #### `CliArgDoc`
 
-| 字段          | 类型            | 默认值 | 说明 |
-| ------------- | --------------- | ------ | ---- |
-| `name`        | `string`        | `—`    | —    |
-| `required?`   | `boolean`       | `—`    | —    |
-| `variadic?`   | `boolean`       | `—`    | —    |
-| `description` | `LocalizedText` | `—`    | —    |
+静态声明的 CLI 位置参数文档。
+
+| 字段          | 类型            | 默认值 | 说明                 |
+| ------------- | --------------- | ------ | -------------------- |
+| `name`        | `string`        | `—`    | 参数名。             |
+| `required?`   | `boolean`       | `—`    | 是否必填。           |
+| `variadic?`   | `boolean`       | `—`    | 是否可变参数。       |
+| `description` | `LocalizedText` | `—`    | 参数说明（本地化）。 |
 
 #### `CliOptionDoc`
 
-| 字段          | 类型                                | 默认值 | 说明 |
-| ------------- | ----------------------------------- | ------ | ---- |
-| `name`        | `string`                            | `—`    | —    |
-| `alias?`      | `string`                            | `—`    | —    |
-| `type?`       | `'string' \| 'boolean' \| 'number'` | `—`    | —    |
-| `default?`    | `string`                            | `—`    | —    |
-| `required?`   | `boolean`                           | `—`    | —    |
-| `description` | `LocalizedText`                     | `—`    | —    |
+静态声明的 CLI 选项文档。
+
+| 字段          | 类型                                | 默认值 | 说明                      |
+| ------------- | ----------------------------------- | ------ | ------------------------- |
+| `name`        | `string`                            | `—`    | 选项名（如 `--only`）。   |
+| `alias?`      | `string`                            | `—`    | 短选项别名（如 `-o`）。   |
+| `type?`       | `'string' \| 'boolean' \| 'number'` | `—`    | 值类型，缺省视为 string。 |
+| `default?`    | `string`                            | `—`    | 默认值文本。              |
+| `required?`   | `boolean`                           | `—`    | 是否必填。                |
+| `description` | `LocalizedText`                     | `—`    | 选项说明（本地化）。      |
 
 #### `CliExampleDoc`
 
-| 字段    | 类型            | 默认值 | 说明 |
-| ------- | --------------- | ------ | ---- |
-| `key`   | `string`        | `—`    | —    |
-| `title` | `LocalizedText` | `—`    | —    |
-| `code`  | `string`        | `—`    | —    |
-| `lang?` | `string`        | `—`    | —    |
+静态声明的 CLI 示例文档。
+
+| 字段    | 类型            | 默认值 | 说明                         |
+| ------- | --------------- | ------ | ---------------------------- |
+| `key`   | `string`        | `—`    | 示例标识（用于排序与关联）。 |
+| `title` | `LocalizedText` | `—`    | 示例标题（本地化）。         |
+| `code`  | `string`        | `—`    | 示例命令或代码。             |
+| `lang?` | `string`        | `—`    | 代码块语言，默认 sh。        |
 
 #### `CliCommandDoc`
 
-| 字段        | 类型              | 默认值 | 说明 |
-| ----------- | ----------------- | ------ | ---- |
-| `name`      | `string`          | `—`    | —    |
-| `aliases?`  | `string[]`        | `—`    | —    |
-| `summary`   | `LocalizedText`   | `—`    | —    |
-| `usage?`    | `string`          | `—`    | —    |
-| `args?`     | `CliArgDoc[]`     | `—`    | —    |
-| `options?`  | `CliOptionDoc[]`  | `—`    | —    |
-| `examples?` | `CliExampleDoc[]` | `—`    | —    |
+静态声明的 CLI 命令文档。
+
+| 字段        | 类型              | 默认值 | 说明                                  |
+| ----------- | ----------------- | ------ | ------------------------------------- |
+| `name`      | `string`          | `—`    | 命令名。                              |
+| `aliases?`  | `string[]`        | `—`    | 命令别名列表。                        |
+| `summary`   | `LocalizedText`   | `—`    | 命令简述（本地化）。                  |
+| `usage?`    | `string`          | `—`    | 用法字符串，默认 `uilo-docs <name>`。 |
+| `args?`     | `CliArgDoc[]`     | `—`    | 位置参数列表。                        |
+| `options?`  | `CliOptionDoc[]`  | `—`    | 选项列表。                            |
+| `examples?` | `CliExampleDoc[]` | `—`    | 示例列表。                            |
 
 #### `DocsPackageConfig`
 
-| 字段             | 类型                                    | 默认值 | 说明                                                        |
-| ---------------- | --------------------------------------- | ------ | ----------------------------------------------------------- |
-| `title?`         | `LocalizedText`                         | `—`    | 国际化展示名称。                                            |
-| `summary?`       | `LocalizedText`                         | `—`    | 功能简述。                                                  |
-| `whenToUse?`     | `LocalizedText`                         | `—`    | 何时使用。                                                  |
-| `kind`           | `DocKind`                               | `—`    | —                                                           |
-| `name?`          | `string`                                | `—`    | —                                                           |
-| `slug?`          | `string`                                | `—`    | —                                                           |
-| `siteId?`        | `Exclude<DocSiteId, 'root'>`            | `—`    | —                                                           |
-| `sitePath?`      | `string`                                | `—`    | —                                                           |
-| `category?`      | `LocalizedText`                         | `—`    | —                                                           |
-| `since?`         | `string`                                | `—`    | —                                                           |
-| `input?`         | `string \| DocsPackageInput`            | `—`    | 文档输入：路径字符串（作为 root）或按角色拆分的配置。       |
-| `output?`        | `string \| DocsPackageOutput`           | `—`    | README 输出：目录字符串（作为 root）或按角色拆分的配置。    |
-| `examplesOrder?` | `string[]`                              | `—`    | —                                                           |
-| `flushExamples?` | `boolean`                               | `—`    | —                                                           |
-| `readmeBanner?`  | `ReadmeBanner`                          | `—`    | —                                                           |
-| `i18n?`          | `{ source: string; locales: string[] }` | `—`    | 兼容旧配置：CLI 文案目录；新配置优先使用 input.cliLocales。 |
-| `source?`        | `{ entry?: string; types?: string[] }`  | `—`    | 兼容旧配置：API/CLI 入口与声明；新配置优先使用 input。      |
-| `commands?`      | `CliCommandDoc[]`                       | `—`    | 静态声明的 CLI 命令文档（无需解析源码时使用）。             |
-| `templates?`     | `DocsTemplateConfig`                    | `—`    | 兼容旧配置：模板路径；新配置优先使用 input.templates。      |
+单个包的文档配置。
 
-#### `DocsTemplateConfig`
-
-| 字段      | 类型     | 默认值 | 说明 |
-| --------- | -------- | ------ | ---- |
-| `readme?` | `string` | `—`    | —    |
-| `page?`   | `string` | `—`    | —    |
-
-#### `DocsSource`
-
-| 字段        | 类型      | 默认值 | 说明 |
-| ----------- | --------- | ------ | ---- |
-| `dir`       | `string`  | `—`    | —    |
-| `group`     | `string`  | `—`    | —    |
-| `category?` | `DocKind` | `—`    | —    |
+| 字段             | 类型                         | 默认值 | 说明                                                    |
+| ---------------- | ---------------------------- | ------ | ------------------------------------------------------- |
+| `title?`         | `LocalizedText`              | `—`    | 国际化展示名称。                                        |
+| `summary?`       | `LocalizedText`              | `—`    | 功能简述。                                              |
+| `whenToUse?`     | `LocalizedText`              | `—`    | 何时使用。                                              |
+| `kind`           | `DocKind`                    | `—`    | 文档类型。                                              |
+| `name?`          | `string`                     | `—`    | 展示名称，默认取 package.json 的 name。                 |
+| `slug?`          | `string`                     | `—`    | URL slug，默认取包名去掉作用域前缀。                    |
+| `siteId?`        | `Exclude<DocSiteId, 'root'>` | `—`    | 归属站点，用于生成 README 中的文档链接。                |
+| `sitePath?`      | `string`                     | `—`    | 站点内路径；配置后覆盖默认 `components/<slug>` 等推导。 |
+| `category?`      | `LocalizedText`              | `—`    | 分类标签（本地化），用于分组与导航。                    |
+| `since?`         | `string`                     | `—`    | 起始版本号。                                            |
+| `input?`         | `DocsPackageInput`           | `—`    | 文档输入：按角色拆分的配置。                            |
+| `output?`        | `DocsPackageOutput`          | `—`    | README 输出：按角色拆分的配置。                         |
+| `examplesOrder?` | `string[]`                   | `—`    | 示例排序列表，按 key 显式排列。                         |
+| `flushExamples?` | `boolean`                    | `—`    | 是否将生成的示例代码块标记为 flush。                    |
+| `readmeBanner?`  | `ReadmeBanner`               | `—`    | README 顶部横幅图片配置。                               |
+| `commands?`      | `CliCommandDoc[]`            | `—`    | 静态声明的 CLI 命令文档（无需解析源码时使用）。         |
 
 #### `DocsSiteEntrySource`
 
-| 字段      | 类型          | 默认值 | 说明                      |
-| --------- | ------------- | ------ | ------------------------- |
-| `dir`     | `PathPattern` | `—`    | 包目录路径或 glob。       |
-| `group`   | `string`      | `—`    | 站点分组 / 分类 key。     |
-| `ignore?` | `PathPattern` | `—`    | 该条目排除的路径或 glob。 |
+站点输入条目来源。
+
+| 字段      | 类型          | 默认值 | 说明                                                    |
+| --------- | ------------- | ------ | ------------------------------------------------------- |
+| `dir`     | `PathPattern` | `—`    | 包目录路径或 glob（例如 `packages/*`、`modules/foo`）。 |
+| `group`   | `string`      | `—`    | 站点分组 / 分类 key。                                   |
+| `ignore?` | `PathPattern` | `—`    | 该条目排除的路径或 glob。                               |
 
 #### `DocsSiteInput`
+
+站点输入配置：显式条目来源与基准目录。
 
 | 字段      | 类型                    | 默认值 | 说明                                                   |
 | --------- | ----------------------- | ------ | ------------------------------------------------------ |
@@ -798,6 +1020,8 @@ string | Record<string, string>;
 | `entries` | `DocsSiteEntrySource[]` | `—`    | 显式条目来源；仅加载匹配到的包目录，不假设子目录层级。 |
 
 #### `DocsSiteOutput`
+
+站点输出配置：页面与各类产物分开配置。
 
 | 字段        | 类型     | 默认值 | 说明                                                      |
 | ----------- | -------- | ------ | --------------------------------------------------------- |
@@ -809,102 +1033,120 @@ string | Record<string, string>;
 
 #### `DocsPluginLike`
 
-| 字段     | 类型     | 默认值 | 说明 |
-| -------- | -------- | ------ | ---- |
-| `name`   | `string` | `—`    | —    |
-| `order?` | `number` | `—`    | —    |
+站点插件最小描述；插件对象必须包含唯一 name。
+
+| 字段     | 类型     | 默认值 | 说明                       |
+| -------- | -------- | ------ | -------------------------- |
+| `name`   | `string` | `—`    | 插件名称。                 |
+| `order?` | `number` | `—`    | 执行顺序，数值越小越靠前。 |
 
 #### `DocsSiteOverviewConfig`
 
-| 字段     | 类型                  | 默认值 | 说明 |
-| -------- | --------------------- | ------ | ---- |
-| `style?` | `'list' \| 'gallery'` | `—`    | —    |
-| `path?`  | `string`              | `—`    | —    |
-| `title?` | `LocalizedText`       | `—`    | —    |
-| `label?` | `LocalizedText`       | `—`    | —    |
-| `intro?` | `LocalizedText`       | `—`    | —    |
+站点总览页配置。
+
+| 字段     | 类型                  | 默认值 | 说明                                        |
+| -------- | --------------------- | ------ | ------------------------------------------- |
+| `style?` | `'list' \| 'gallery'` | `—`    | 总览样式，list 为列表，gallery 为组件画廊。 |
+| `path?`  | `string`              | `—`    | 站点内访问路径，默认 docs。                 |
+| `title?` | `LocalizedText`       | `—`    | 总览页面标题（本地化）。                    |
+| `label?` | `LocalizedText`       | `—`    | 导航标签（本地化）。                        |
+| `intro?` | `LocalizedText`       | `—`    | 导语（本地化）。                            |
 
 #### `DocsThemePageCode`
 
-| 字段   | 类型     | 默认值 | 说明 |
-| ------ | -------- | ------ | ---- |
-| `lang` | `string` | `—`    | —    |
-| `text` | `string` | `—`    | —    |
+站点主题页代码块配置。
+
+| 字段   | 类型     | 默认值 | 说明         |
+| ------ | -------- | ------ | ------------ |
+| `lang` | `string` | `—`    | 代码块语言。 |
+| `text` | `string` | `—`    | 代码块内容。 |
 
 #### `DocsThemePageSection`
 
-| 字段    | 类型                  | 默认值 | 说明 |
-| ------- | --------------------- | ------ | ---- |
-| `title` | `string`              | `—`    | —    |
-| `body`  | `string`              | `—`    | —    |
-| `code?` | `DocsThemePageCode[]` | `—`    | —    |
-| `note?` | `string`              | `—`    | —    |
+站点主题页章节配置。
+
+| 字段    | 类型                  | 默认值 | 说明                   |
+| ------- | --------------------- | ------ | ---------------------- |
+| `title` | `string`              | `—`    | 章节标题。             |
+| `body`  | `string`              | `—`    | 章节正文（Markdown）。 |
+| `code?` | `DocsThemePageCode[]` | `—`    | 章节附带的代码块。     |
+| `note?` | `string`              | `—`    | 章节底部提示。         |
 
 #### `DocsThemePage`
 
-| 字段       | 类型                     | 默认值 | 说明 |
-| ---------- | ------------------------ | ------ | ---- |
-| `title`    | `string`                 | `—`    | —    |
-| `lead`     | `string`                 | `—`    | —    |
-| `overview` | `string`                 | `—`    | —    |
-| `sections` | `DocsThemePageSection[]` | `—`    | —    |
+站点主题页配置。
+
+| 字段       | 类型                     | 默认值 | 说明       |
+| ---------- | ------------------------ | ------ | ---------- |
+| `title`    | `string`                 | `—`    | 页面标题。 |
+| `lead`     | `string`                 | `—`    | 页面导语。 |
+| `overview` | `string`                 | `—`    | 概览说明。 |
+| `sections` | `DocsThemePageSection[]` | `—`    | 章节列表。 |
 
 #### `DocsSiteAreaConfig`
 
-| 字段              | 类型                            | 默认值 | 说明 |
-| ----------------- | ------------------------------- | ------ | ---- |
-| `id`              | `string`                        | `—`    | —    |
-| `path`            | `string`                        | `—`    | —    |
-| `title`           | `LocalizedText`                 | `—`    | —    |
-| `label?`          | `LocalizedText`                 | `—`    | —    |
-| `intro?`          | `LocalizedText`                 | `—`    | —    |
-| `kinds?`          | `DocKind[]`                     | `—`    | —    |
-| `slugs?`          | `string[]`                      | `—`    | —    |
-| `groupOverrides?` | `Record<string, LocalizedText>` | `—`    | —    |
+站点一级分区配置。
+
+| 字段              | 类型                            | 默认值 | 说明                             |
+| ----------------- | ------------------------------- | ------ | -------------------------------- |
+| `id`              | `string`                        | `—`    | 分区唯一标识。                   |
+| `path`            | `string`                        | `—`    | 站点内分区路径（可包含子目录）。 |
+| `title`           | `LocalizedText`                 | `—`    | 分区标题（本地化）。             |
+| `label?`          | `LocalizedText`                 | `—`    | 导航标签（本地化）。             |
+| `intro?`          | `LocalizedText`                 | `—`    | 分区导语（本地化）。             |
+| `kinds?`          | `DocKind[]`                     | `—`    | 进入该分区的文档类型列表。       |
+| `slugs?`          | `string[]`                      | `—`    | 进入该分区的 slug 列表。         |
+| `groupOverrides?` | `Record<string, LocalizedText>` | `—`    | 覆盖分区内分组标签（本地化）。   |
 
 #### `DocsSiteConfig`
 
-| 字段          | 类型                                                                | 默认值 | 说明                                                       |
-| ------------- | ------------------------------------------------------------------- | ------ | ---------------------------------------------------------- |
-| `readmes?`    | `boolean`                                                           | `—`    | —                                                          |
-| `siteId`      | `DocSiteId`                                                         | `—`    | —                                                          |
-| `input?`      | `DocsSource[] \| DocsSiteInput`                                     | `—`    | 输入条目数组（兼容简写）或 { root, entries } 配置。        |
-| `output?`     | `string \| DocsSiteOutput`                                          | `—`    | 生成内容输出：根目录字符串或按产物拆分的配置。             |
-| `outDir?`     | `string`                                                            | `—`    | 兼容字段：建议使用 output.root。                           |
-| `sources?`    | `DocsSource[]`                                                      | `—`    | 兼容字段：支持自动扫描子包；建议新架构使用 input.entries。 |
-| `ignore?`     | `string[]`                                                          | `—`    | —                                                          |
-| `components?` | `'local' \| 'theme'`                                                | `—`    | 文档方法：local 使用本地组件，theme 由 docs-theme 提供。   |
-| `routes?`     | `Partial<Record<DocKind, string>>`                                  | `—`    | —                                                          |
-| `categories?` | `Record<string, { label: Record<string, string>; order?: number }>` | `—`    | —                                                          |
-| `overview?`   | `DocsSiteOverviewConfig`                                            | `—`    | —                                                          |
-| `areas?`      | `DocsSiteAreaConfig[]`                                              | `—`    | —                                                          |
-| `themePage?`  | `Record<string, DocsThemePage>`                                     | `—`    | —                                                          |
-| `templates?`  | `{ overview?: string; theme?: string }`                             | `—`    | 站点级模板扩展（由站点/插件消费）。                        |
-| `plugins?`    | `DocsPluginLike[]`                                                  | `—`    | —                                                          |
-| `nav?`        | `unknown[]`                                                         | `—`    | 站点导航/侧栏扩展，透传给站点插件或 VitePress 配置。       |
-| `sidebar?`    | `unknown`                                                           | `—`    | —                                                          |
+聚合站点配置：输入条目来源、产物路径与站点导航扩展。
+
+| 字段          | 类型                                                                | 默认值 | 说明                                                           |
+| ------------- | ------------------------------------------------------------------- | ------ | -------------------------------------------------------------- |
+| `readmes?`    | `boolean`                                                           | `—`    | 生成文档时同时为各条目写入 README。                            |
+| `siteId`      | `DocSiteId`                                                         | `—`    | 站点标识。                                                     |
+| `input?`      | `DocsSiteInput`                                                     | `—`    | 站点输入条目与路径基准。                                       |
+| `output?`     | `DocsSiteOutput`                                                    | `—`    | 生成内容输出路径。                                             |
+| `ignore?`     | `string[]`                                                          | `—`    | 生成时忽略的路径或 glob 列表。                                 |
+| `components?` | `'local' \| 'theme'`                                                | `—`    | 文档方法：local 使用本地组件，theme 由 docs-theme 提供。       |
+| `routes?`     | `Partial<Record<DocKind, string>>`                                  | `—`    | 文档类型到站点路由的映射，默认 components/packages/cli/guide。 |
+| `categories?` | `Record<string, { label: Record<string, string>; order?: number }>` | `—`    | 分类 key 到本地化标签与排序的对象。                            |
+| `overview?`   | `DocsSiteOverviewConfig`                                            | `—`    | 站点总览页配置。                                               |
+| `areas?`      | `DocsSiteAreaConfig[]`                                              | `—`    | 一级分区配置列表。                                             |
+| `themePage?`  | `Record<string, DocsThemePage>`                                     | `—`    | 站点主题页（按 key 对应页面 data）。                           |
+| `templates?`  | `{ overview?: string; theme?: string }`                             | `—`    | 站点级模板扩展（由站点/插件消费）。                            |
+| `plugins?`    | `DocsPluginLike[]`                                                  | `—`    | 站点插件列表。                                                 |
+| `nav?`        | `unknown[]`                                                         | `—`    | 站点导航扩展，透传给站点插件或 VitePress 配置。                |
+| `sidebar?`    | `unknown`                                                           | `—`    | 站点侧栏扩展，透传给站点插件或 VitePress 配置。                |
 
 #### `RulesConfigLike`
 
-| 字段       | 类型       | 默认值 | 说明 |
-| ---------- | ---------- | ------ | ---- |
-| `always`   | `string[]` | `—`    | —    |
-| `resident` | `string[]` | `—`    | —    |
+兼容的规则配置结构。
+
+| 字段       | 类型       | 默认值 | 说明               |
+| ---------- | ---------- | ------ | ------------------ |
+| `always`   | `string[]` | `—`    | 始终加载的规则项。 |
+| `resident` | `string[]` | `—`    | 常驻规则项。       |
 
 #### `CliI18nConfig`
 
-| 字段       | 类型       | 默认值 | 说明 |
-| ---------- | ---------- | ------ | ---- |
-| `source?`  | `string`   | `—`    | —    |
-| `default?` | `string`   | `—`    | —    |
-| `locales?` | `string[]` | `—`    | —    |
-| `dir?`     | `string`   | `—`    | —    |
+CLI 文案语言与目录配置。
+
+| 字段       | 类型       | 默认值 | 说明                     |
+| ---------- | ---------- | ------ | ------------------------ |
+| `source?`  | `string`   | `—`    | 源语言，默认 zh-CN。     |
+| `default?` | `string`   | `—`    | 默认语言，默认 en-US。   |
+| `locales?` | `string[]` | `—`    | 支持的语言列表。         |
+| `dir?`     | `string`   | `—`    | 文案目录，默认 locales。 |
 
 #### `UiloCliConfig`
 
-| 字段    | 类型            | 默认值 | 说明 |
-| ------- | --------------- | ------ | ---- |
-| `i18n?` | `CliI18nConfig` | `—`    | —    |
+`uilo.config` 的 CLI 配置段。
+
+| 字段    | 类型            | 默认值 | 说明                 |
+| ------- | --------------- | ------ | -------------------- |
+| `i18n?` | `CliI18nConfig` | `—`    | CLI 消息本地化配置。 |
 
 #### `DocsConfig`
 
@@ -917,39 +1159,49 @@ string | Record<string, string>;
 
 #### `UiloConfig`
 
-| 字段       | 类型                      | 默认值 | 说明 |
-| ---------- | ------------------------- | ------ | ---- |
-| `rules?`   | `RulesConfigLike`         | `—`    | —    |
-| `cli?`     | `UiloCliConfig`           | `—`    | —    |
-| `docs?`    | `DocsConfig`              | `—`    | —    |
-| `release?` | `Record<string, unknown>` | `—`    | —    |
+`uilo.config.*` 根配置。
+
+| 字段       | 类型                      | 默认值 | 说明               |
+| ---------- | ------------------------- | ------ | ------------------ |
+| `rules?`   | `RulesConfigLike`         | `—`    | 工程规则配置。     |
+| `cli?`     | `UiloCliConfig`           | `—`    | CLI 相关配置。     |
+| `docs?`    | `DocsConfig`              | `—`    | 文档生成配置。     |
+| `release?` | `Record<string, unknown>` | `—`    | 发布流程扩展配置。 |
 
 #### `DocsSiteDefinition`
 
-| 字段     | 类型                     | 默认值 | 说明 |
-| -------- | ------------------------ | ------ | ---- |
-| `id`     | `DocSiteId`              | `—`    | —    |
-| `label`  | `Record<string, string>` | `—`    | —    |
-| `origin` | `string`                 | `—`    | —    |
-| `base`   | `string`                 | `—`    | —    |
+文档站定义：标识、文案、来源与 base 路径。
+
+| 字段     | 类型                     | 默认值 | 说明                        |
+| -------- | ------------------------ | ------ | --------------------------- |
+| `id`     | `DocSiteId`              | `—`    | 站点标识。                  |
+| `label`  | `Record<string, string>` | `—`    | 各语言站点名称。            |
+| `origin` | `string`                 | `—`    | 站点源地址（协议 + 主机）。 |
+| `base`   | `string`                 | `—`    | 站点部署 base 路径。        |
 
 #### `LoadedUiloConfig`
 
-| 字段       | 类型             | 默认值 | 说明 |
-| ---------- | ---------------- | ------ | ---- |
-| `config`   | `UiloConfig`     | `—`    | —    |
-| `file`     | `string \| null` | `—`    | —    |
-| `legacy`   | `boolean`        | `—`    | —    |
-| `error`    | `string \| null` | `—`    | —    |
-| `warnings` | `string[]`       | `—`    | —    |
+配置加载结果。
+
+| 字段       | 类型             | 默认值 | 说明                                  |
+| ---------- | ---------------- | ------ | ------------------------------------- |
+| `config`   | `UiloConfig`     | `—`    | 解析后的配置对象。                    |
+| `file`     | `string \| null` | `—`    | 命中的配置文件路径，未找到时为 null。 |
+| `legacy`   | `boolean`        | `—`    | 是否来自旧版配置来源。                |
+| `error`    | `string \| null` | `—`    | 加载错误信息。                        |
+| `warnings` | `string[]`       | `—`    | 兼容与迁移警告。                      |
 
 #### `TestConfig`
+
+自定义 Vitest 配置对象（透传 Vite / Vitest 字段）。
 
 ```ts
 Record<string, unknown>;
 ```
 
 #### `BaseConfigOptions`
+
+构建与测试配置通用选项。
 
 | 字段             | 类型                                                 | 默认值 | 说明                                                             |
 | ---------------- | ---------------------------------------------------- | ------ | ---------------------------------------------------------------- |
@@ -962,11 +1214,15 @@ Record<string, unknown>;
 
 #### `ComponentConfigOptions`
 
+组件库构建与测试选项。
+
 ```ts
 BaseConfigOptions;
 ```
 
 #### `LibraryConfigOptions`
+
+函数库构建与测试选项。
 
 ```ts
 BaseConfigOptions;
@@ -974,11 +1230,15 @@ BaseConfigOptions;
 
 #### `TokensConfigOptions`
 
+tokens 样式库构建与测试选项。
+
 ```ts
 BaseConfigOptions;
 ```
 
 #### `VitestConfigOptions`
+
+独立 Vitest 配置选项。
 
 | 字段            | 类型                                                 | 默认值 | 说明                                                         |
 | --------------- | ---------------------------------------------------- | ------ | ------------------------------------------------------------ |
@@ -987,3 +1247,10 @@ BaseConfigOptions;
 | `optimizeDeps?` | `UserConfig['optimizeDeps']`                         | `—`    | 额外预构建依赖，会与默认值合并。                             |
 | `plugins?`      | `PluginOption[]`                                     | `—`    | 额外插件，追加在默认 Vue 插件之后。                          |
 | `vite?`         | `UserConfig \| ((config: UserConfig) => UserConfig)` | `—`    | 自定义 Vite 配置；对象会与基础配置合并，函数接收基础配置。   |
+
+#### `E2EConfigOptions`
+
+| 字段                | 类型     | 默认值 | 说明                                     |
+| ------------------- | -------- | ------ | ---------------------------------------- |
+| `port?`             | `number` | `—`    | 预览服务端口。                           |
+| `webServerTimeout?` | `number` | `—`    | 启动测试构建与预览服务的超时时间（秒）。 |

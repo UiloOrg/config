@@ -9,7 +9,7 @@ Unified project configuration for build, test, linting, tsconfig, rule domains a
 **When to use**：Use when adding or changing toolchain and shared configuration for a Uilo project.
 
 - Category: Project Config
-- Since: 0.2.14
+- Since: 0.2.18
 - Repository: [UiloOrg/config](https://github.com/UiloOrg/config)
 - Documentation: [uiloorg.github.io/cli/packages/config](https://uiloorg.github.io/cli/packages/config)
 
@@ -19,7 +19,16 @@ Unified project configuration for build, test, linting, tsconfig, rule domains a
 pnpm add @uilo/config
 ```
 
-## Usage
+## What it solves
+
+- Sub-repositories no longer copy large Vite, ESLint, Stylelint, Prettier and tsconfig blocks; they import one entry instead.
+- Config composition uses predictable plain-object merging, with array and post-processing edits expressed through `ops(...)` / `composeConfig`.
+- One set of rule domains (component, functions, cli, hub, etc.) is shared by sub-repositories for composition and validation.
+- `@uilo/config/docs` and `@uilo/config/docs-site` provide one type/config surface for docs generation and VitePress sites.
+
+## Quick start
+
+### Build and tests
 
 ```ts
 // vite.config.ts
@@ -27,6 +36,17 @@ import { defineComponentConfig } from '@uilo/config';
 
 export default defineComponentConfig();
 ```
+
+```ts
+// Functions / hooks package
+import { defineLibraryConfig } from '@uilo/config';
+
+export default defineLibraryConfig();
+```
+
+Use [`defineVitestConfig`](#definevitestconfig) for standalone Vitest configs; use `@uilo/config/test/node` and `@uilo/config/test/playwright` ([`defineNodeTestConfig`](#definenodetestconfig) / [`defineE2EConfig`](#definee2econfig)) for Node and Playwright tests.
+
+### Code style
 
 ```js
 // eslint.config.mjs
@@ -43,13 +63,6 @@ export { default } from '@uilo/config/lint/stylelint';
 export { default } from '@uilo/config/lint-staged/component';
 ```
 
-```ts
-// uilo.config.ts
-import { component } from '@uilo/config/rules';
-
-export default { rules: component };
-```
-
 ```json
 // tsconfig.json
 { "extends": "@uilo/config/tsconfig" }
@@ -60,7 +73,30 @@ export default { rules: component };
 { "prettier": "@uilo/config/prettier" }
 ```
 
-## Composition
+### Project rules
+
+```ts
+// uilo.config.ts
+import { component } from '@uilo/config/rules';
+
+export default { rules: component };
+```
+
+## Entry point reference
+
+| Scenario             | Entry point                                      | Purpose                                                                                                                               |
+| -------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Build and config     | `@uilo/config`                                   | `defineComponentConfig`, `defineLibraryConfig`, `defineTokensConfig`, `defineVitestConfig`, `componentSelfAlias` and composition APIs |
+| Composition only     | `@uilo/config/compose`                           | `defineConfig`, `composeConfig`, `ops`, `customize`, etc.                                                                             |
+| Rule domains         | `@uilo/config/rules`                             | `root` / `component` / `functions` / `cli` / `hub` / `shell` / `platform` / `aggregator`                                              |
+| Docs config types    | `@uilo/config/docs`                              | `DocsConfig`, `DocsPackageConfig`, `DocsSiteConfig`, `defineUiloConfig`, etc.                                                         |
+| Docs site VitePress  | `@uilo/config/docs-site`                         | `defineDocsSiteConfig`, theme, Markdown and navigation helpers                                                                        |
+| ESLint               | `@uilo/config/lint/eslint` / `ui` / `cli`        | Component, UI and CLI presets                                                                                                         |
+| Stylelint / Prettier | `@uilo/config/lint/stylelint` / `prettier`       | Shared style rules                                                                                                                    |
+| lint-staged          | `@uilo/config/lint-staged/*`                     | `base` / `component` / `frontend`                                                                                                     |
+| Test helpers         | `@uilo/config/test/node` / `playwright` / `jest` | Node, Playwright and Jest helpers                                                                                                     |
+
+## Composition and customization
 
 ```ts
 import { composeConfig, ops, append, remove, replace } from '@uilo/config';
@@ -72,17 +108,74 @@ export default composeConfig(lintConfig, {
 });
 ```
 
-- Plain objects deep merge; arrays append by default, while `ops(...)` runs `append` / `prepend` / `replace` / `remove` / `filter` / `map` / `unique` in order.
-- Nested functions replace values; use `customize(fn)` to rewrite them.
+- Plain objects deep merge; arrays append by default and `ops(...)` runs array operations in order:
+
+| Operation  | Effect                             |
+| ---------- | ---------------------------------- |
+| `append`   | Append values to the end           |
+| `prepend`  | Prepend values to the start        |
+| `replace`  | Replace the array with new values  |
+| `remove`   | Remove matching items              |
+| `removeBy` | Remove object items by field value |
+| `filter`   | Filter array items by predicate    |
+| `map`      | Map array items                    |
+| `unique`   | Deduplicate items                  |
+
+- Nested functions replace values; use `customize(fn)` to rewrite from the current value.
 - Plugins, class instances, RegExp, Date, Map, Set and circular references are replaced atomically, not merged.
 
-## Domains
+## Rule domains
 
-`root`, `component`, `functions`, `cli`, `hub`, `shell`, `platform`, `aggregator`.
+| Domain       | Typical use                   |
+| ------------ | ----------------------------- |
+| `root`       | Repository-level aggregation  |
+| `component`  | Component library packages    |
+| `functions`  | Functions and hooks packages  |
+| `cli`        | CLI and tooling packages      |
+| `hub`        | Hub service packages          |
+| `shell`      | Desktop shell packages        |
+| `platform`   | Platform capability packages  |
+| `aggregator` | Aggregation and site packages |
+
+Use `resolveDomain(rel)` to detect a path domain and `defineRulesConfig` to extend rule sets.
+
+## Docs configuration types
+
+`@uilo/config/docs` exposes the root docs type [`DocsConfig`](#type-DocsConfig) with `package` and `site`, together with [`defineUiloConfig`](#defineuiloconfig):
+
+```ts
+import { defineUiloConfig } from '@uilo/config/docs';
+
+export default defineUiloConfig({
+  docs: {
+    package: {
+      kind: 'component',
+      name: 'UButton',
+      slug: 'button',
+      input: { source: 'src/**/*.{ts,tsx,vue}' },
+    },
+    site: {
+      siteId: 'kit',
+      input: { entries: [{ dir: 'packages/*', group: 'ui' }] },
+      output: { root: 'docs' },
+    },
+  },
+});
+```
+
+See the type tables for fields, defaults and full shapes:
+
+- [`DocsConfig`](https://uiloorg.github.io/cli/packages/config#type-DocsConfig)
+- [`DocsPackageConfig`](https://uiloorg.github.io/cli/packages/config#type-DocsPackageConfig)
+- [`DocsSiteConfig`](https://uiloorg.github.io/cli/packages/config#type-DocsSiteConfig)
+- [`DocsPackageInput`](https://uiloorg.github.io/cli/packages/config#type-DocsPackageInput) / [`DocsPackageOutput`](https://uiloorg.github.io/cli/packages/config#type-DocsPackageOutput)
+- [`DocsSiteInput`](https://uiloorg.github.io/cli/packages/config#type-DocsSiteInput) / [`DocsSiteOutput`](https://uiloorg.github.io/cli/packages/config#type-DocsSiteOutput)
+
+Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfig`](#definedocssiteconfig), [`docsSites`](#type-DocsSiteDefinition), [`siteUrl`](#siteurl), [`docsMarkdownConfig`](#docsmarkdownconfig), [`docsLocaleThemeConfig`](#docslocalethemeconfig) and navigation; the [`@uilo/cli-docs`](https://uiloorg.github.io/cli/packages/cli-docs) package provides the docs generator CLI.
 
 ## Commands
 
-The `uilo-ci` command is provided by `@uilo/cli-ci`; the `uilo-rules` command is provided by `@uilo/cli-rules`.
+`uilo-ci` is provided by `@uilo/cli-ci`; `uilo-rules` is provided by `@uilo/cli-rules`. This package provides configuration and types only.
 
 ## API
 
@@ -94,9 +187,11 @@ The `uilo-ci` command is provided by `@uilo/cli-ci`; the `uilo-rules` command is
 defineConfig<T>(config: T): T
 ```
 
-| Parameter | Type | Default | Description |
-| --------- | ---- | ------- | ----------- |
-| `config`  | `T`  | —       | —           |
+Define a config with type inference.
+
+| Parameter | Type | Default | Description    |
+| --------- | ---- | ------- | -------------- |
+| `config`  | `T`  | —       | Config object. |
 
 **Returns**：`T`
 
@@ -106,10 +201,12 @@ defineConfig<T>(config: T): T
 composeConfig<T>(base: T, patches: Patch<T>[]): T
 ```
 
-| Parameter | Type         | Default | Description |
-| --------- | ------------ | ------- | ----------- |
-| `base`    | `T`          | —       | —           |
-| `patches` | `Patch<T>[]` | —       | —           |
+Merge base with patches in order.
+
+| Parameter | Type         | Default | Description               |
+| --------- | ------------ | ------- | ------------------------- |
+| `base`    | `T`          | —       | Base config.              |
+| `patches` | `Patch<T>[]` | —       | Patches applied in order. |
 
 **Returns**：`T`
 
@@ -118,6 +215,8 @@ composeConfig<T>(base: T, patches: Patch<T>[]): T
 ```ts
 append<T>(values: T[]): ArrayOp<T>
 ```
+
+Append values to an array.
 
 | Parameter | Type  | Default | Description |
 | --------- | ----- | ------- | ----------- |
@@ -131,6 +230,8 @@ append<T>(values: T[]): ArrayOp<T>
 prepend<T>(values: T[]): ArrayOp<T>
 ```
 
+Prepend values to an array.
+
 | Parameter | Type  | Default | Description |
 | --------- | ----- | ------- | ----------- |
 | `values`  | `T[]` | —       | —           |
@@ -142,6 +243,8 @@ prepend<T>(values: T[]): ArrayOp<T>
 ```ts
 replace<T>(values: T[]): ArrayOp<T>
 ```
+
+Replace the array with values.
 
 | Parameter | Type  | Default | Description |
 | --------- | ----- | ------- | ----------- |
@@ -155,6 +258,8 @@ replace<T>(values: T[]): ArrayOp<T>
 remove<T>(values: T[]): ArrayOp<T>
 ```
 
+Remove matching array items.
+
 | Parameter | Type  | Default | Description |
 | --------- | ----- | ------- | ----------- |
 | `values`  | `T[]` | —       | —           |
@@ -167,10 +272,12 @@ remove<T>(values: T[]): ArrayOp<T>
 removeBy<T>(key: keyof T, value: unknown): ArrayOp<T>
 ```
 
-| Parameter | Type      | Default | Description |
-| --------- | --------- | ------- | ----------- |
-| `key`     | `keyof T` | —       | —           |
-| `value`   | `unknown` | —       | —           |
+Remove array items by field value.
+
+| Parameter | Type      | Default | Description            |
+| --------- | --------- | ------- | ---------------------- |
+| `key`     | `keyof T` | —       | Field name to match.   |
+| `value`   | `unknown` | —       | Field value to remove. |
 
 **Returns**：`ArrayOp<T>`
 
@@ -180,9 +287,11 @@ removeBy<T>(key: keyof T, value: unknown): ArrayOp<T>
 filter<T>(predicate: (value: T) => boolean): ArrayOp<T>
 ```
 
-| Parameter   | Type                    | Default | Description |
-| ----------- | ----------------------- | ------- | ----------- |
-| `predicate` | `(value: T) => boolean` | —       | —           |
+Filter array items by predicate.
+
+| Parameter   | Type                    | Default | Description       |
+| ----------- | ----------------------- | ------- | ----------------- |
+| `predicate` | `(value: T) => boolean` | —       | Filter predicate. |
 
 **Returns**：`ArrayOp<T>`
 
@@ -192,9 +301,11 @@ filter<T>(predicate: (value: T) => boolean): ArrayOp<T>
 map<T>(transform: (value: T) => T): ArrayOp<T>
 ```
 
-| Parameter   | Type              | Default | Description |
-| ----------- | ----------------- | ------- | ----------- |
-| `transform` | `(value: T) => T` | —       | —           |
+Map array items.
+
+| Parameter   | Type              | Default | Description   |
+| ----------- | ----------------- | ------- | ------------- |
+| `transform` | `(value: T) => T` | —       | Map function. |
 
 **Returns**：`ArrayOp<T>`
 
@@ -204,6 +315,8 @@ map<T>(transform: (value: T) => T): ArrayOp<T>
 unique<T>(): ArrayOp<T>
 ```
 
+Deduplicate array items.
+
 **Returns**：`ArrayOp<T>`
 
 #### `ops`
@@ -212,9 +325,11 @@ unique<T>(): ArrayOp<T>
 ops<T>(operations: ArrayOp<T>[]): ArrayPatch<T>
 ```
 
-| Parameter    | Type           | Default | Description |
-| ------------ | -------------- | ------- | ----------- |
-| `operations` | `ArrayOp<T>[]` | —       | —           |
+Combine array operations in order.
+
+| Parameter    | Type           | Default | Description                |
+| ------------ | -------------- | ------- | -------------------------- |
+| `operations` | `ArrayOp<T>[]` | —       | Array operations in order. |
 
 **Returns**：`ArrayPatch<T>`
 
@@ -224,9 +339,11 @@ ops<T>(operations: ArrayOp<T>[]): ArrayPatch<T>
 replaceValue<T>(value: T): ValuePatch<T>
 ```
 
-| Parameter | Type | Default | Description |
-| --------- | ---- | ------- | ----------- |
-| `value`   | `T`  | —       | —           |
+Replace a value without deep merging.
+
+| Parameter | Type | Default | Description        |
+| --------- | ---- | ------- | ------------------ |
+| `value`   | `T`  | —       | Replacement value. |
 
 **Returns**：`ValuePatch<T>`
 
@@ -236,9 +353,11 @@ replaceValue<T>(value: T): ValuePatch<T>
 removeKey<T>(keys: (keyof T | string)[]): ObjectPatch<T>
 ```
 
-| Parameter | Type                    | Default | Description |
-| --------- | ----------------------- | ------- | ----------- |
-| `keys`    | `(keyof T \| string)[]` | —       | —           |
+Remove one or more keys from an object.
+
+| Parameter | Type                    | Default | Description     |
+| --------- | ----------------------- | ------- | --------------- |
+| `keys`    | `(keyof T \| string)[]` | —       | Keys to remove. |
 
 **Returns**：`ObjectPatch<T>`
 
@@ -248,9 +367,11 @@ removeKey<T>(keys: (keyof T | string)[]): ObjectPatch<T>
 customize<T>(recipe: (current: T) => T): Customize<T>
 ```
 
-| Parameter | Type                | Default | Description |
-| --------- | ------------------- | ------- | ----------- |
-| `recipe`  | `(current: T) => T` | —       | —           |
+Rewrite the current value with a recipe.
+
+| Parameter | Type                | Default | Description                                |
+| --------- | ------------------- | ------- | ------------------------------------------ |
+| `recipe`  | `(current: T) => T` | —       | Function from current value to next value. |
 
 **Returns**：`Customize<T>`
 
@@ -260,10 +381,12 @@ customize<T>(recipe: (current: T) => T): Customize<T>
 docsSiteLink(siteId: DocSiteId, locale?: string): string
 ```
 
-| Parameter | Type        | Default | Description |
-| --------- | ----------- | ------- | ----------- |
-| `siteId`  | `DocSiteId` | —       | —           |
-| `locale?` | `string`    | —       | —           |
+Build the root link for a docs site and locale.
+
+| Parameter | Type        | Default | Description      |
+| --------- | ----------- | ------- | ---------------- |
+| `siteId`  | `DocSiteId` | —       | Site identifier. |
+| `locale?` | `string`    | —       | Target locale.   |
 
 **Returns**：`string`
 
@@ -273,9 +396,11 @@ docsSiteLink(siteId: DocSiteId, locale?: string): string
 docsMarkdownConfig(overrides?: Record<string, unknown>): Record<string, unknown>
 ```
 
+Build the docs Markdown config.
+
 | Parameter    | Type                      | Default | Description |
 | ------------ | ------------------------- | ------- | ----------- |
-| `overrides?` | `Record<string, unknown>` | —       | —           |
+| `overrides?` | `Record<string, unknown>` | —       | Overrides.  |
 
 **Returns**：`Record<string, unknown>`
 
@@ -285,10 +410,12 @@ docsMarkdownConfig(overrides?: Record<string, unknown>): Record<string, unknown>
 docsLocaleThemeConfig(locale?: string, overrides?: Record<string, unknown>): Record<string, unknown>
 ```
 
-| Parameter    | Type                      | Default | Description |
-| ------------ | ------------------------- | ------- | ----------- |
-| `locale?`    | `string`                  | —       | —           |
-| `overrides?` | `Record<string, unknown>` | —       | —           |
+Build VitePress theme config for a locale.
+
+| Parameter    | Type                      | Default | Description             |
+| ------------ | ------------------------- | ------- | ----------------------- |
+| `locale?`    | `string`                  | —       | Target locale.          |
+| `overrides?` | `Record<string, unknown>` | —       | Theme config overrides. |
 
 **Returns**：`Record<string, unknown>`
 
@@ -298,10 +425,12 @@ docsLocaleThemeConfig(locale?: string, overrides?: Record<string, unknown>): Rec
 docsSiteSwitcher(siteId: DocSiteId, locale: string): DocsNavItem
 ```
 
-| Parameter | Type        | Default | Description |
-| --------- | ----------- | ------- | ----------- |
-| `siteId`  | `DocSiteId` | —       | —           |
-| `locale`  | `string`    | —       | —           |
+Build a docs site switcher nav item.
+
+| Parameter | Type        | Default | Description              |
+| --------- | ----------- | ------- | ------------------------ |
+| `siteId`  | `DocSiteId` | —       | Current site identifier. |
+| `locale`  | `string`    | —       | Target locale.           |
 
 **Returns**：`DocsNavItem`
 
@@ -311,9 +440,11 @@ docsSiteSwitcher(siteId: DocSiteId, locale: string): DocsNavItem
 defineDocsSiteConfig(options: DocsSiteConfigOptions): DocsSiteConfigResult
 ```
 
-| Parameter | Type                    | Default | Description |
-| --------- | ----------------------- | ------- | ----------- |
-| `options` | `DocsSiteConfigOptions` | —       | —           |
+Define a VitePress docs site config.
+
+| Parameter | Type                    | Default | Description        |
+| --------- | ----------------------- | ------- | ------------------ |
+| `options` | `DocsSiteConfigOptions` | —       | Docs site options. |
 
 **Returns**：`DocsSiteConfigResult`
 
@@ -323,9 +454,11 @@ defineDocsSiteConfig(options: DocsSiteConfigOptions): DocsSiteConfigResult
 defineUiloConfig<T extends UiloConfig>(config: T): T
 ```
 
-| Parameter | Type | Default | Description |
-| --------- | ---- | ------- | ----------- |
-| `config`  | `T`  | —       | —           |
+Define a `uilo.config` object with type inference.
+
+| Parameter | Type | Default | Description    |
+| --------- | ---- | ------- | -------------- |
+| `config`  | `T`  | —       | Config object. |
 
 **Returns**：`T`
 
@@ -335,9 +468,11 @@ defineUiloConfig<T extends UiloConfig>(config: T): T
 findUiloConfig(root: string): string | null
 ```
 
-| Parameter | Type     | Default | Description |
-| --------- | -------- | ------- | ----------- |
-| `root`    | `string` | —       | —           |
+Find `uilo.config.*` from a directory upward.
+
+| Parameter | Type     | Default | Description         |
+| --------- | -------- | ------- | ------------------- |
+| `root`    | `string` | —       | Starting directory. |
 
 **Returns**：`string | null`
 
@@ -347,10 +482,12 @@ findUiloConfig(root: string): string | null
 loadUiloConfig(root: string, options?: { fresh?: boolean }): LoadedUiloConfig
 ```
 
-| Parameter  | Type                  | Default | Description |
-| ---------- | --------------------- | ------- | ----------- |
-| `root`     | `string`              | —       | —           |
-| `options?` | `{ fresh?: boolean }` | —       | —           |
+Load and validate `uilo.config.*` with cache and warnings.
+
+| Parameter  | Type                  | Default | Description                           |
+| ---------- | --------------------- | ------- | ------------------------------------- |
+| `root`     | `string`              | —       | Starting directory.                   |
+| `options?` | `{ fresh?: boolean }` | —       | Load options; `fresh` bypasses cache. |
 
 **Returns**：`LoadedUiloConfig`
 
@@ -360,9 +497,11 @@ loadUiloConfig(root: string, options?: { fresh?: boolean }): LoadedUiloConfig
 clearUiloConfigCache(root?: string): void
 ```
 
-| Parameter | Type     | Default | Description |
-| --------- | -------- | ------- | ----------- |
-| `root?`   | `string` | —       | —           |
+Clear config cache for one root or all roots.
+
+| Parameter | Type     | Default | Description                     |
+| --------- | -------- | ------- | ------------------------------- |
+| `root?`   | `string` | —       | Target root; omit to clear all. |
 
 **Returns**：`void`
 
@@ -372,9 +511,11 @@ clearUiloConfigCache(root?: string): void
 validateUiloConfig(config: UiloConfig): string[]
 ```
 
-| Parameter | Type         | Default | Description |
-| --------- | ------------ | ------- | ----------- |
-| `config`  | `UiloConfig` | —       | —           |
+Validate `uilo.config` and return error messages.
+
+| Parameter | Type         | Default | Description         |
+| --------- | ------------ | ------- | ------------------- |
+| `config`  | `UiloConfig` | —       | Config to validate. |
 
 **Returns**：`string[]`
 
@@ -384,10 +525,12 @@ validateUiloConfig(config: UiloConfig): string[]
 getDocsSite(siteId: DocSiteId, overrides?: Partial<DocsSiteDefinition>): DocsSiteDefinition
 ```
 
-| Parameter    | Type                          | Default | Description |
-| ------------ | ----------------------------- | ------- | ----------- |
-| `siteId`     | `DocSiteId`                   | —       | —           |
-| `overrides?` | `Partial<DocsSiteDefinition>` | —       | —           |
+Read a docs site definition with overrides.
+
+| Parameter    | Type                          | Default | Description         |
+| ------------ | ----------------------------- | ------- | ------------------- |
+| `siteId`     | `DocSiteId`                   | —       | Site identifier.    |
+| `overrides?` | `Partial<DocsSiteDefinition>` | —       | Fields to override. |
 
 **Returns**：`DocsSiteDefinition`
 
@@ -397,12 +540,14 @@ getDocsSite(siteId: DocSiteId, overrides?: Partial<DocsSiteDefinition>): DocsSit
 siteUrl(siteId: DocSiteId, pathName?: string, locale?: string, overrides?: Partial<DocsSiteDefinition>): string
 ```
 
-| Parameter    | Type                          | Default | Description |
-| ------------ | ----------------------------- | ------- | ----------- |
-| `siteId`     | `DocSiteId`                   | —       | —           |
-| `pathName?`  | `string`                      | —       | —           |
-| `locale?`    | `string`                      | —       | —           |
-| `overrides?` | `Partial<DocsSiteDefinition>` | —       | —           |
+Build a docs site URL.
+
+| Parameter    | Type                          | Default | Description                |
+| ------------ | ----------------------------- | ------- | -------------------------- |
+| `siteId`     | `DocSiteId`                   | —       | Site identifier.           |
+| `pathName?`  | `string`                      | —       | Path within the site.      |
+| `locale?`    | `string`                      | —       | Locale, defaults to en-US. |
+| `overrides?` | `Partial<DocsSiteDefinition>` | —       | Site definition overrides. |
 
 **Returns**：`string`
 
@@ -420,9 +565,11 @@ componentSelfAlias(): Record<string, string>
 defineComponentConfig(options?: ComponentConfigOptions): UserConfig
 ```
 
-| Parameter  | Type                     | Default | Description |
-| ---------- | ------------------------ | ------- | ----------- |
-| `options?` | `ComponentConfigOptions` | —       | —           |
+Shared Vite library build and Vitest config for components.
+
+| Parameter  | Type                     | Default | Description             |
+| ---------- | ------------------------ | ------- | ----------------------- |
+| `options?` | `ComponentConfigOptions` | —       | Build and test options. |
 
 **Returns**：`UserConfig`
 
@@ -432,9 +579,11 @@ defineComponentConfig(options?: ComponentConfigOptions): UserConfig
 defineLibraryConfig(options?: LibraryConfigOptions): UserConfig
 ```
 
-| Parameter  | Type                   | Default | Description |
-| ---------- | ---------------------- | ------- | ----------- |
-| `options?` | `LibraryConfigOptions` | —       | —           |
+Shared test config for libraries and hooks.
+
+| Parameter  | Type                   | Default | Description             |
+| ---------- | ---------------------- | ------- | ----------------------- |
+| `options?` | `LibraryConfigOptions` | —       | Build and test options. |
 
 **Returns**：`UserConfig`
 
@@ -444,9 +593,11 @@ defineLibraryConfig(options?: LibraryConfigOptions): UserConfig
 defineTokensConfig(options?: TokensConfigOptions): UserConfig
 ```
 
-| Parameter  | Type                  | Default | Description |
-| ---------- | --------------------- | ------- | ----------- |
-| `options?` | `TokensConfigOptions` | —       | —           |
+Shared Vite build and test config for tokens packages.
+
+| Parameter  | Type                  | Default | Description             |
+| ---------- | --------------------- | ------- | ----------------------- |
+| `options?` | `TokensConfigOptions` | —       | Build and test options. |
 
 **Returns**：`UserConfig`
 
@@ -456,9 +607,11 @@ defineTokensConfig(options?: TokensConfigOptions): UserConfig
 defineVitestConfig(options?: VitestConfigOptions): UserConfig
 ```
 
-| Parameter  | Type                  | Default | Description |
-| ---------- | --------------------- | ------- | ----------- |
-| `options?` | `VitestConfigOptions` | —       | —           |
+Standalone Vitest config for packages keeping vitest.config.ts.
+
+| Parameter  | Type                  | Default | Description     |
+| ---------- | --------------------- | ------- | --------------- |
+| `options?` | `VitestConfigOptions` | —       | Vitest options. |
 
 **Returns**：`UserConfig`
 
@@ -468,9 +621,11 @@ defineVitestConfig(options?: VitestConfigOptions): UserConfig
 defineRulesConfig<T extends RulesConfig>(config: T): T
 ```
 
-| Parameter | Type | Default | Description |
-| --------- | ---- | ------- | ----------- |
-| `config`  | `T`  | —       | —           |
+Define a rules config with type inference.
+
+| Parameter | Type | Default | Description   |
+| --------- | ---- | ------- | ------------- |
+| `config`  | `T`  | —       | Rules config. |
 
 **Returns**：`T`
 
@@ -480,9 +635,11 @@ defineRulesConfig<T extends RulesConfig>(config: T): T
 resolveDomain(rel: string): string | null
 ```
 
-| Parameter | Type     | Default | Description |
-| --------- | -------- | ------- | ----------- |
-| `rel`     | `string` | —       | —           |
+Resolve the rule domain for a relative path.
+
+| Parameter | Type     | Default | Description    |
+| --------- | -------- | ------- | -------------- |
+| `rel`     | `string` | —       | Relative path. |
 
 **Returns**：`string | null`
 
@@ -492,9 +649,11 @@ resolveDomain(rel: string): string | null
 defineNodeTestConfig(options?: Record<string, unknown>): Record<string, unknown>
 ```
 
-| Parameter  | Type                      | Default | Description |
-| ---------- | ------------------------- | ------- | ----------- |
-| `options?` | `Record<string, unknown>` | —       | —           |
+Build Node test config.
+
+| Parameter  | Type                      | Default | Description            |
+| ---------- | ------------------------- | ------- | ---------------------- |
+| `options?` | `Record<string, unknown>` | —       | Test config overrides. |
 
 **Returns**：`Record<string, unknown>`
 
@@ -504,9 +663,11 @@ defineNodeTestConfig(options?: Record<string, unknown>): Record<string, unknown>
 defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 ```
 
-| Parameter  | Type               | Default | Description |
-| ---------- | ------------------ | ------- | ----------- |
-| `options?` | `E2EConfigOptions` | —       | —           |
+Build Playwright E2E config.
+
+| Parameter  | Type               | Default | Description  |
+| ---------- | ------------------ | ------- | ------------ |
+| `options?` | `E2EConfigOptions` | —       | E2E options. |
 
 **Returns**：`Record<string, unknown>`
 
@@ -597,17 +758,45 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 | `link?`  | `string`        | `—`     | —           |
 | `items?` | `DocsNavItem[]` | `—`     | —           |
 
+#### `DocsLocalizedText`
+
+```ts
+string | Record<string, string>;
+```
+
+#### `DocsFooterOptions`
+
+| Field        | Type                | Default | Description |
+| ------------ | ------------------- | ------- | ----------- |
+| `message?`   | `DocsLocalizedText` | `—`     | —           |
+| `copyright?` | `DocsLocalizedText` | `—`     | —           |
+
+#### `DocsEditLinkOptions`
+
+| Field     | Type                | Default | Description |
+| --------- | ------------------- | ------- | ----------- |
+| `pattern` | `string`            | `—`     | —           |
+| `text?`   | `DocsLocalizedText` | `—`     | —           |
+
 #### `DocsSiteConfigOptions`
 
-| Field          | Type                            | Default | Description |
-| -------------- | ------------------------------- | ------- | ----------- |
-| `siteId`       | `DocSiteId`                     | `—`     | —           |
-| `title`        | `string`                        | `—`     | —           |
-| `description?` | `string`                        | `—`     | —           |
-| `nav?`         | `Record<string, DocsNavItem[]>` | `—`     | —           |
-| `sidebar?`     | `Record<string, unknown[]>`     | `—`     | —           |
-| `themeConfig?` | `Record<string, unknown>`       | `—`     | —           |
-| `locales?`     | `Record<string, unknown>`       | `—`     | —           |
+| Field          | Type                                                                                | Default | Description |
+| -------------- | ----------------------------------------------------------------------------------- | ------- | ----------- |
+| `siteId`       | `DocSiteId`                                                                         | `—`     | —           |
+| `title`        | `string`                                                                            | `—`     | —           |
+| `description?` | `DocsLocalizedText`                                                                 | `—`     | —           |
+| `nav?`         | `Record<string, DocsNavItem[]>`                                                     | `—`     | —           |
+| `sidebar?`     | `Record<string, Record<string, unknown[]>>`                                         | `—`     | —           |
+| `themeConfig?` | `Record<string, unknown>`                                                           | `—`     | —           |
+| `locales?`     | `Record<string, Record<string, unknown>>`                                           | `—`     | —           |
+| `editLink?`    | `DocsEditLinkOptions \| false \| null \| ((locale: string) => DocsEditLinkOptions)` | `—`     | —           |
+| `footer?`      | `DocsLocalizedText \| DocsFooterOptions`                                            | `—`     | —           |
+| `logo?`        | `Record<string, unknown>`                                                           | `—`     | —           |
+| `favicon?`     | `string`                                                                            | `—`     | —           |
+| `head?`        | `unknown[]`                                                                         | `—`     | —           |
+| `headExtra?`   | `unknown[]`                                                                         | `—`     | —           |
+| `markdown?`    | `Record<string, unknown>`                                                           | `—`     | —           |
+| `srcExclude?`  | `string[]`                                                                          | `—`     | —           |
 
 #### `DocsSiteConfigResult`
 
@@ -618,6 +807,7 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 | `description?` | `string`                  | `—`     | —           |
 | `base`         | `string`                  | `—`     | —           |
 | `cleanUrls`    | `boolean`                 | `—`     | —           |
+| `head`         | `unknown[]`               | `—`     | —           |
 | `srcExclude`   | `string[]`                | `—`     | —           |
 | `themeConfig`  | `Record<string, unknown>` | `—`     | —           |
 | `locales`      | `Record<string, unknown>` | `—`     | —           |
@@ -735,42 +925,24 @@ string | Record<string, string>;
 
 #### `DocsPackageConfig`
 
-| Field            | Type                                    | Default | Description |
-| ---------------- | --------------------------------------- | ------- | ----------- |
-| `title?`         | `LocalizedText`                         | `—`     | —           |
-| `summary?`       | `LocalizedText`                         | `—`     | —           |
-| `whenToUse?`     | `LocalizedText`                         | `—`     | —           |
-| `kind`           | `DocKind`                               | `—`     | —           |
-| `name?`          | `string`                                | `—`     | —           |
-| `slug?`          | `string`                                | `—`     | —           |
-| `siteId?`        | `Exclude<DocSiteId, 'root'>`            | `—`     | —           |
-| `sitePath?`      | `string`                                | `—`     | —           |
-| `category?`      | `LocalizedText`                         | `—`     | —           |
-| `since?`         | `string`                                | `—`     | —           |
-| `input?`         | `string \| DocsPackageInput`            | `—`     | —           |
-| `output?`        | `string \| DocsPackageOutput`           | `—`     | —           |
-| `examplesOrder?` | `string[]`                              | `—`     | —           |
-| `flushExamples?` | `boolean`                               | `—`     | —           |
-| `readmeBanner?`  | `ReadmeBanner`                          | `—`     | —           |
-| `i18n?`          | `{ source: string; locales: string[] }` | `—`     | —           |
-| `source?`        | `{ entry?: string; types?: string[] }`  | `—`     | —           |
-| `commands?`      | `CliCommandDoc[]`                       | `—`     | —           |
-| `templates?`     | `DocsTemplateConfig`                    | `—`     | —           |
-
-#### `DocsTemplateConfig`
-
-| Field     | Type     | Default | Description |
-| --------- | -------- | ------- | ----------- |
-| `readme?` | `string` | `—`     | —           |
-| `page?`   | `string` | `—`     | —           |
-
-#### `DocsSource`
-
-| Field       | Type      | Default | Description |
-| ----------- | --------- | ------- | ----------- |
-| `dir`       | `string`  | `—`     | —           |
-| `group`     | `string`  | `—`     | —           |
-| `category?` | `DocKind` | `—`     | —           |
+| Field            | Type                         | Default | Description |
+| ---------------- | ---------------------------- | ------- | ----------- |
+| `title?`         | `LocalizedText`              | `—`     | —           |
+| `summary?`       | `LocalizedText`              | `—`     | —           |
+| `whenToUse?`     | `LocalizedText`              | `—`     | —           |
+| `kind`           | `DocKind`                    | `—`     | —           |
+| `name?`          | `string`                     | `—`     | —           |
+| `slug?`          | `string`                     | `—`     | —           |
+| `siteId?`        | `Exclude<DocSiteId, 'root'>` | `—`     | —           |
+| `sitePath?`      | `string`                     | `—`     | —           |
+| `category?`      | `LocalizedText`              | `—`     | —           |
+| `since?`         | `string`                     | `—`     | —           |
+| `input?`         | `DocsPackageInput`           | `—`     | —           |
+| `output?`        | `DocsPackageOutput`          | `—`     | —           |
+| `examplesOrder?` | `string[]`                   | `—`     | —           |
+| `flushExamples?` | `boolean`                    | `—`     | —           |
+| `readmeBanner?`  | `ReadmeBanner`               | `—`     | —           |
+| `commands?`      | `CliCommandDoc[]`            | `—`     | —           |
 
 #### `DocsSiteEntrySource`
 
@@ -858,10 +1030,8 @@ string | Record<string, string>;
 | ------------- | ------------------------------------------------------------------- | ------- | ----------- |
 | `readmes?`    | `boolean`                                                           | `—`     | —           |
 | `siteId`      | `DocSiteId`                                                         | `—`     | —           |
-| `input?`      | `DocsSource[] \| DocsSiteInput`                                     | `—`     | —           |
-| `output?`     | `string \| DocsSiteOutput`                                          | `—`     | —           |
-| `outDir?`     | `string`                                                            | `—`     | —           |
-| `sources?`    | `DocsSource[]`                                                      | `—`     | —           |
+| `input?`      | `DocsSiteInput`                                                     | `—`     | —           |
+| `output?`     | `DocsSiteOutput`                                                    | `—`     | —           |
 | `ignore?`     | `string[]`                                                          | `—`     | —           |
 | `components?` | `'local' \| 'theme'`                                                | `—`     | —           |
 | `routes?`     | `Partial<Record<DocKind, string>>`                                  | `—`     | —           |
@@ -975,3 +1145,10 @@ BaseConfigOptions;
 | `optimizeDeps?` | `UserConfig['optimizeDeps']`                         | `—`     | —           |
 | `plugins?`      | `PluginOption[]`                                     | `—`     | —           |
 | `vite?`         | `UserConfig \| ((config: UserConfig) => UserConfig)` | `—`     | —           |
+
+#### `E2EConfigOptions`
+
+| Field               | Type     | Default | Description |
+| ------------------- | -------- | ------- | ----------- |
+| `port?`             | `number` | `—`     | —           |
+| `webServerTimeout?` | `number` | `—`     | —           |
