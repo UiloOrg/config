@@ -135,13 +135,13 @@ test('validateUiloConfig accepts a package-only config and rejects unknown kinds
   assert.ok(issues.some((item) => item.includes('docs.package.kind')));
 });
 
-test('validateUiloConfig validates site sources and routes', () => {
+test('validateUiloConfig validates site input entries and routes', () => {
   const issues = validateUiloConfig({
     docs: {
       site: {
         siteId: 'kit',
-        outDir: 'docs',
-        sources: [{ dir: 'packages/basic', group: 'basic' }],
+        input: { entries: [{ dir: 'packages/basic/*', group: 'basic' }] },
+        output: { root: 'docs' },
         // @ts-expect-error 故意传入非法 route key
         routes: { widget: 'widgets' },
       },
@@ -155,17 +155,17 @@ test('validateUiloConfig validates EJS template paths', () => {
     docs: {
       package: {
         kind: 'component',
-        templates: { readme: 123 as unknown as string },
+        input: { templates: { readme: 123 as unknown as string } },
       },
       site: {
         siteId: 'kit',
-        outDir: 'docs',
-        sources: [],
+        input: { entries: [] },
+        output: { root: 'docs' },
         templates: { overview: '' },
       },
     },
   });
-  assert.ok(issues.some((item) => item.includes('docs.package.templates.readme')));
+  assert.ok(issues.some((item) => item.includes('docs.package.input.templates.readme')));
   assert.ok(issues.some((item) => item.includes('docs.site.templates.overview')));
 });
 
@@ -217,20 +217,67 @@ test('defineDocsSiteConfig keeps shared code theme when markdown options are ove
   assert.equal(typeof config.markdown.config, 'function');
 });
 
-test('validateUiloConfig accepts docs input/output and falls back to legacy paths', () => {
-  assert.deepEqual(
-    validateUiloConfig({
-      docs: {
-        package: { kind: 'library', input: 'docs-src', output: 'dist-readme' },
-        site: {
-          siteId: 'platform',
-          input: [{ dir: 'modules/demo', group: 'tools' }],
-          output: 'site-docs',
-        },
+test('defineDocsSiteConfig localizes description/footer and keeps factory defaults merged', () => {
+  const config = defineDocsSiteConfig({
+    siteId: 'kit',
+    title: 'Uilo Kit',
+    description: {
+      'en-US': 'Components EN',
+      'zh-CN': '组件中文',
+    },
+    footer: {
+      message: {
+        'en-US': 'Footer EN',
+        'zh-CN': '页脚中文',
       },
-    }),
-    [],
-  );
+    },
+    favicon: 'brand/uilo-kit-favicon.svg',
+    srcExclude: ['extra/**'],
+    nav: {
+      'en-US': [{ text: 'Guide', link: '/guide/' }],
+      'zh-CN': [{ text: '指南', link: '/zh-CN/guide/' }],
+    },
+    sidebar: {
+      'en-US': { '/guide/': [] },
+      'zh-CN': { '/zh-CN/guide/': [] },
+    },
+    locales: {
+      'zh-CN': { themeConfig: { outline: { level: [2, 3], label: '自定义目录' } } },
+    },
+  });
+
+  assert.equal(config.description, 'Components EN');
+  assert.equal(config.markdown.lineNumbers, false);
+  assert.deepEqual(config.markdown.theme, { light: 'github-dark', dark: 'github-dark' });
+  assert.ok(config.srcExclude.includes('agents.project/**'));
+  assert.ok(config.srcExclude.includes('agents.local/**'));
+  assert.ok(config.srcExclude.includes('.uilo-docs/**'));
+  assert.ok(config.srcExclude.includes('extra/**'));
+
+  const head = JSON.stringify(config.head);
+  assert.match(head, /brand\/uilo-kit-favicon\.svg/);
+  assert.match(head, /maximum-scale=1/);
+  assert.match(head, /text-scale/);
+
+  const zh = config.locales['zh-CN'] as {
+    description: string;
+    themeConfig: {
+      nav: { link?: string }[];
+      sidebar: Record<string, unknown[]>;
+      footer: { message: string };
+      editLink: { text: string };
+      outline: { label: string };
+    };
+  };
+  assert.equal(zh.description, '组件中文');
+  assert.equal(zh.themeConfig.footer.message, '页脚中文');
+  assert.equal(zh.themeConfig.editLink.text, '在 GitHub 编辑此页');
+  assert.equal(zh.themeConfig.outline.label, '自定义目录');
+  assert.equal(zh.themeConfig.sidebar['/zh-CN/guide/']?.length, 0);
+  assert.ok(zh.themeConfig.nav.some((item) => item.link === '/zh-CN/guide/'));
+});
+
+test('validateUiloConfig accepts canonical docs input/output shapes', () => {
   assert.deepEqual(
     validateUiloConfig({
       docs: {
@@ -292,7 +339,32 @@ test('validateUiloConfig accepts docs input/output and falls back to legacy path
   assert.ok(issues.some((item) => item.includes('docs.package.input.content')));
   assert.ok(issues.some((item) => item.includes('docs.package.output.readme')));
   assert.ok(issues.some((item) => item.includes('docs.site.output.pages')));
-  assert.ok(issues.some((item) => item.includes('docs.site.input[0]')));
+  assert.ok(issues.some((item) => item.includes('docs.site.input 必须是')));
+});
+
+test('validateUiloConfig rejects removed duplicate config fields', () => {
+  const issues = validateUiloConfig({
+    docs: {
+      package: {
+        kind: 'library',
+        source: { entry: 'src/index.ts' },
+        i18n: { source: 'zh-CN', locales: ['zh-CN'] },
+        templates: { readme: 'templates/readme.ejs' },
+      },
+      site: {
+        siteId: 'kit',
+        outDir: 'docs',
+        sources: [{ dir: 'packages/basic', group: 'basic' }],
+      },
+    } as unknown as Parameters<typeof validateUiloConfig>[0],
+  });
+  assert.ok(issues.some((item) => item.includes('docs.package.source 已移除')));
+  assert.ok(issues.some((item) => item.includes('docs.package.i18n 已移除')));
+  assert.ok(issues.some((item) => item.includes('docs.package.templates 已移除')));
+  assert.ok(issues.some((item) => item.includes('docs.site.outDir 已移除')));
+  assert.ok(issues.some((item) => item.includes('docs.site.sources 已移除')));
+  assert.ok(issues.some((item) => item.includes('docs.site 需要 input')));
+  assert.ok(issues.some((item) => item.includes('docs.site 需要 output')));
 });
 
 test('validateUiloConfig rejects invalid input/output path shapes', () => {
@@ -316,9 +388,10 @@ test('validateUiloConfig rejects invalid input/output path shapes', () => {
   });
   assert.ok(issues.some((item) => item.includes('docs.package.input')));
   assert.ok(issues.some((item) => item.includes('docs.package.output')));
-  assert.ok(issues.some((item) => item.includes('docs.package.i18n.source')));
+  assert.ok(issues.some((item) => item.includes('docs.package.i18n 已移除')));
   assert.ok(issues.some((item) => item.includes('docs.site.input.root')));
   assert.ok(issues.some((item) => item.includes('docs.site.input.entries')));
+  assert.ok(issues.some((item) => item.includes('docs.site.output 必须是对象')));
   assert.ok(issues.some((item) => item.includes('docs.site.categories.tools.label')));
   assert.ok(issues.some((item) => item.includes('docs.site.plugins[0]')));
   assert.ok(issues.some((item) => item.includes('docs.site.nav')));
@@ -330,8 +403,8 @@ test('validateUiloConfig validates site overview and themePage', () => {
       package: { kind: 'library', name: '@uilo/demo', title: 1 },
       site: {
         siteId: 'kit',
-        outDir: 'docs',
-        sources: [],
+        input: { entries: [] },
+        output: { root: 'docs' },
         overview: { style: 'grid', path: '' },
         themePage: {
           'en-US': { title: 'Theme', lead: 'Lead', overview: 'All', sections: 'bad' },

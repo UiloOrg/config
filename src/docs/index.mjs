@@ -217,56 +217,35 @@ const validateLocalizedPaths = (value, prefix, issues, { output = false } = {}) 
   issues.push(`${prefix} ${message}`);
 };
 
+const PACKAGE_INPUT_LABEL = 'docs.package.input';
+
 const validatePackageInput = (input, issues) => {
-  if (typeof input === 'string') {
-    if (!isString(input)) issues.push('docs.package.input 必须是非空字符串或对象');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    issues.push(`${PACKAGE_INPUT_LABEL} 必须是对象`);
     return;
   }
-  if (!input || typeof input !== 'object') {
-    issues.push('docs.package.input 必须是路径字符串或对象');
-    return;
-  }
-  validateStringFields(input, ['root'], 'docs.package.input', issues);
+  validateStringFields(input, ['root'], PACKAGE_INPUT_LABEL, issues);
   for (const key of ['packageJson', 'meta', 'entry', 'cli', 'source', 'types']) {
     if (input[key] !== undefined && !isPathPattern(input[key])) {
-      issues.push(`docs.package.input.${key} 必须是文件路径或 glob 路径`);
+      issues.push(`${PACKAGE_INPUT_LABEL}.${key} 必须是文件路径或 glob 路径`);
     }
   }
   for (const key of ['examples', 'gallery', 'content', 'i18n', 'cliLocales']) {
     if (input[key] !== undefined) {
-      validateLocalizedPaths(input[key], `docs.package.input.${key}`, issues);
+      validateLocalizedPaths(input[key], `${PACKAGE_INPUT_LABEL}.${key}`, issues);
     }
   }
-  validatePatternTemplates(input.templates, ['readme', 'page'], 'docs.package.input', issues);
+  validatePatternTemplates(input.templates, ['readme', 'page'], PACKAGE_INPUT_LABEL, issues);
 };
 
 const validatePackageOutput = (output, issues) => {
-  if (typeof output === 'string') {
-    if (!isString(output)) issues.push('docs.package.output 必须是非空字符串或对象');
-    return;
-  }
-  if (!output || typeof output !== 'object') {
-    issues.push('docs.package.output 必须是目录字符串或对象');
+  if (!output || typeof output !== 'object' || Array.isArray(output)) {
+    issues.push('docs.package.output 必须是对象');
     return;
   }
   validateStringFields(output, ['root'], 'docs.package.output', issues);
   if (output.readme !== undefined) {
     validateLocalizedPaths(output.readme, 'docs.package.output.readme', issues, { output: true });
-  }
-};
-
-const validatePackageLegacyI18n = (i18n, issues) => {
-  if (i18n === undefined) return;
-  if (!i18n || typeof i18n !== 'object' || Array.isArray(i18n)) {
-    issues.push('docs.package.i18n 必须是对象');
-    return;
-  }
-  validateStringFields(i18n, ['source'], 'docs.package.i18n', issues);
-  if (
-    i18n.locales !== undefined &&
-    (!Array.isArray(i18n.locales) || !i18n.locales.every(isString))
-  ) {
-    issues.push('docs.package.i18n.locales 必须是字符串数组');
   }
 };
 
@@ -279,7 +258,6 @@ const validatePackageText = (pkg, issues) => {
       issues.push(`docs.package.${key} 必须是字符串或 { "zh-CN": string, "en-US"?: string }`);
     }
   }
-  validatePackageLegacyI18n(pkg.i18n, issues);
 };
 
 const validatePackage = (pkg, issues) => {
@@ -296,7 +274,13 @@ const validatePackage = (pkg, issues) => {
   if (pkg.commands !== undefined && !Array.isArray(pkg.commands)) {
     issues.push('docs.package.commands 必须是数组');
   }
-  validateTemplates(pkg.templates, ['readme', 'page'], 'docs.package', issues);
+  for (const [key, replacement] of [
+    ['source', 'docs.package.input'],
+    ['i18n', 'docs.package.input.i18n / docs.package.input.cliLocales'],
+    ['templates', 'docs.package.input.templates'],
+  ]) {
+    if (pkg[key] !== undefined) issues.push(`docs.package.${key} 已移除，请改用 ${replacement}`);
+  }
 };
 
 const validateEntrySources = (entries, prefix, issues) => {
@@ -316,12 +300,8 @@ const validateEntrySources = (entries, prefix, issues) => {
 };
 
 const validateSiteInput = (input, issues) => {
-  if (Array.isArray(input)) {
-    validateEntrySources(input, 'docs.site.input', issues);
-    return;
-  }
-  if (!input || typeof input !== 'object') {
-    issues.push('docs.site.input 必须是条目数组或 { root, entries } 对象');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    issues.push('docs.site.input 必须是 { root, entries } 对象');
     return;
   }
   validateStringFields(input, ['root'], 'docs.site.input', issues);
@@ -329,12 +309,8 @@ const validateSiteInput = (input, issues) => {
 };
 
 const validateSiteOutput = (output, issues) => {
-  if (typeof output === 'string') {
-    if (!isString(output)) issues.push('docs.site.output 必须是非空字符串或对象');
-    return;
-  }
-  if (!output || typeof output !== 'object') {
-    issues.push('docs.site.output 必须是目录字符串或对象');
+  if (!output || typeof output !== 'object' || Array.isArray(output)) {
+    issues.push('docs.site.output 必须是对象');
     return;
   }
   validateStringFields(
@@ -343,18 +319,6 @@ const validateSiteOutput = (output, issues) => {
     'docs.site.output',
     issues,
   );
-};
-
-const validateSources = (sources, field, issues) => {
-  if (!Array.isArray(sources)) {
-    issues.push(`docs.site.${field} 必须是数组`);
-    return;
-  }
-  sources.forEach((source, index) => {
-    if (!source || !isString(source.dir) || !isString(source.group)) {
-      issues.push(`docs.site.${field}[${index}] 需要 dir 与 group`);
-    }
-  });
 };
 
 const validateRoutes = (routes, issues) => {
@@ -452,16 +416,16 @@ const validateThemePage = (themePage, issues) => {
 };
 
 const validateSitePaths = (site, issues) => {
-  if (site.output === undefined && site.outDir === undefined) {
-    issues.push('docs.site 需要 output 或 outDir');
+  if (site.output === undefined) issues.push('docs.site 需要 output');
+  else validateSiteOutput(site.output, issues);
+  if (site.input === undefined) issues.push('docs.site 需要 input');
+  else validateSiteInput(site.input, issues);
+  for (const [key, replacement] of [
+    ['outDir', 'docs.site.output.root'],
+    ['sources', 'docs.site.input.entries'],
+  ]) {
+    if (site[key] !== undefined) issues.push(`docs.site.${key} 已移除，请改用 ${replacement}`);
   }
-  if (site.output !== undefined) validateSiteOutput(site.output, issues);
-  validateStringFields(site, ['outDir'], 'docs.site', issues);
-  if (site.input === undefined && site.sources === undefined) {
-    issues.push('docs.site 需要 input 或 sources');
-  }
-  if (site.input !== undefined) validateSiteInput(site.input, issues);
-  if (site.sources !== undefined) validateSources(site.sources, 'sources', issues);
 };
 
 const validateCategory = (key, value, issues) => {

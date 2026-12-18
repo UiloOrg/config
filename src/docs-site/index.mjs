@@ -1,5 +1,7 @@
 import { docsSites } from '../docs/index.mjs';
 
+import { docsCodeTheme } from './theme.mjs';
+
 export { docsSites, siteUrl } from '../docs/index.mjs';
 
 const SITE_REPOS = {
@@ -10,7 +12,7 @@ const SITE_REPOS = {
   platform: 'platform',
 };
 
-export const docsCodeTheme = { light: 'github-dark', dark: 'github-dark' };
+export { docsCodeTheme } from './theme.mjs';
 
 export const docsMarkdownConfig = (overrides = {}) => {
   const { languageAlias, ...rest } = overrides;
@@ -122,78 +124,166 @@ const navFor = (siteId, locale, nav) => [
   docsSiteSwitcher(siteId, locale),
 ];
 
-export const defineDocsSiteConfig = (options = {}) => {
-  const {
-    siteId,
-    title,
-    description,
-    nav = {},
-    sidebar = {},
-    themeConfig = {},
-    locales = {},
-    editLink,
-    footer,
-    logo,
-    markdown,
-    ...rest
-  } = options;
+const localizedText = (value, locale) =>
+  typeof value === 'string' ? value : (value?.[locale] ?? value?.['en-US'] ?? '');
+
+const resolveEditLink = (repo, editLink, locale) => {
+  if (editLink === false || editLink === null) return undefined;
+  const source = typeof editLink === 'function' ? editLink(locale) : editLink;
+  const link = source ?? {
+    pattern: `https://github.com/UiloOrg/${repo}/edit/main/docs/:path`,
+    text: locale === 'zh-CN' ? '在 GitHub 编辑此页' : 'Edit this page on GitHub',
+  };
+  return { ...link, text: localizedText(link.text, locale) };
+};
+
+const footerOptions = (footer) => {
+  if (typeof footer === 'string') return { message: footer };
+  if (footer && ('message' in footer || 'copyright' in footer)) return footer;
+  return { message: footer };
+};
+
+const resolveFooter = (footer, description, locale) => {
+  const source = footerOptions(footer);
+  return {
+    message: localizedText(source.message ?? description ?? '', locale),
+    copyright: localizedText(source.copyright ?? '© 2026 UiloOrg', locale),
+  };
+};
+
+const buildHead = (site, favicon, headExtra) => [
+  [
+    'link',
+    {
+      rel: 'icon',
+      type: 'image/svg+xml',
+      href: `${site.base}${String(favicon).replace(/^\//, '')}`,
+    },
+  ],
+  [
+    'meta',
+    {
+      name: 'viewport',
+      content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no',
+    },
+  ],
+  ['meta', { name: 'format-detection', content: 'telephone=no, email=no, address=no' }],
+  ['meta', { name: 'text-scale', content: 'scale' }],
+  ...headExtra,
+];
+
+const mergeLocales = (defaults, overrides) => {
+  const merged = {};
+  for (const [key, locale] of Object.entries({ ...defaults, ...overrides })) {
+    const base = defaults[key] ?? {};
+    merged[key] = {
+      ...base,
+      ...locale,
+      themeConfig: {
+        ...(base.themeConfig ?? {}),
+        ...(locale?.themeConfig ?? {}),
+      },
+    };
+  }
+  return merged;
+};
+
+const excludePatterns = (srcExclude) => {
+  const defaults = ['agents/**', 'agents.project/**', 'agents.local/**', '.uilo-docs/**'];
+  const extra = Array.isArray(srcExclude) ? srcExclude : srcExclude ? [srcExclude] : [];
+  return [...new Set([...defaults, ...extra])];
+};
+
+const localeThemeFor = (context, locale) => ({
+  ...context.baseTheme,
+  ...docsLocaleThemeConfig(locale, {
+    editLink: resolveEditLink(context.repo, context.editLink, locale),
+    footer: resolveFooter(context.footer, context.description, locale),
+  }),
+  nav: navFor(context.siteId, locale, context.nav),
+  sidebar: context.sidebar[locale],
+});
+
+const localeDefaultsFor = (context) => ({
+  root: {
+    label: 'English',
+    lang: 'en-US',
+    description: localizedText(context.description, 'en-US'),
+    themeConfig: localeThemeFor(context, 'en-US'),
+  },
+  'zh-CN': {
+    label: '简体中文',
+    lang: 'zh-CN',
+    link: '/zh-CN/',
+    description: localizedText(context.description, 'zh-CN'),
+    themeConfig: localeThemeFor(context, 'zh-CN'),
+  },
+});
+
+const contextOf = (options) => {
+  const { siteId, title } = options;
   const site = docsSites[siteId];
   if (!site) throw new Error(`[docs] 未知站点：${siteId}`);
   if (!title) throw new Error(`[docs] ${siteId} 缺少 title`);
-
-  const repo = SITE_REPOS[siteId] ?? siteId;
-  const editLinkFor = (locale) =>
-    editLink ?? {
-      pattern: `https://github.com/UiloOrg/${repo}/edit/main/docs/:path`,
-      text: locale === 'zh-CN' ? '在 GitHub 编辑此页' : 'Edit this page on GitHub',
-    };
-  const siteFooter = {
-    message: description ?? '',
-    copyright: '© 2026 UiloOrg',
-    ...footer,
-  };
-  const baseTheme = {
-    logo: logo ?? {
-      light: '/brand/uilo-mark.svg',
-      dark: '/brand/uilo-mark-dark.svg',
-      alt: title,
+  const themeConfig = options.themeConfig ?? {};
+  return {
+    ...options,
+    site,
+    siteId,
+    title,
+    nav: options.nav ?? {},
+    sidebar: options.sidebar ?? {},
+    locales: options.locales ?? {},
+    favicon: options.favicon ?? 'brand/uilo-mark.svg',
+    headExtra: options.headExtra ?? [],
+    repo: SITE_REPOS[siteId] ?? siteId,
+    baseTheme: {
+      logo: options.logo ?? {
+        light: '/brand/uilo-mark.svg',
+        dark: '/brand/uilo-mark-dark.svg',
+        alt: title,
+      },
+      search: docsSearchConfig,
+      ...themeConfig,
     },
-    search: docsSearchConfig,
-    ...themeConfig,
   };
-  const localeTheme = (locale) => ({
-    ...baseTheme,
-    ...docsLocaleThemeConfig(locale, {
-      editLink: editLinkFor(locale),
-      footer: siteFooter,
-    }),
-    ...themeConfig,
-    nav: navFor(siteId, locale, nav),
-    sidebar: sidebar[locale],
-  });
+};
 
+const DOCS_SITE_OPTION_KEYS = new Set([
+  'siteId',
+  'title',
+  'description',
+  'nav',
+  'sidebar',
+  'themeConfig',
+  'locales',
+  'editLink',
+  'footer',
+  'logo',
+  'favicon',
+  'head',
+  'headExtra',
+  'markdown',
+  'srcExclude',
+]);
+
+const extraOptions = (options) =>
+  Object.fromEntries(Object.entries(options).filter(([key]) => !DOCS_SITE_OPTION_KEYS.has(key)));
+
+export const defineDocsSiteConfig = (options = {}) => {
+  const context = contextOf(options);
+  const localeDefaults = localeDefaultsFor(context);
   return {
     lang: 'en-US',
-    title,
-    description,
-    base: site.base,
+    title: context.title,
+    description: localizedText(context.description, 'en-US'),
+    base: context.site.base,
     cleanUrls: true,
-    head: rest.head ?? [
-      ['link', { rel: 'icon', type: 'image/svg+xml', href: `${site.base}brand/uilo-mark.svg` }],
-    ],
-    srcExclude: ['agents/**', 'agents.project/**', '.uilo-docs/**'],
-    markdown: docsMarkdownConfig(markdown),
-    themeConfig: localeTheme('en-US'),
-    locales: {
-      root: { label: 'English', lang: 'en-US' },
-      'zh-CN': {
-        label: '简体中文',
-        lang: 'zh-CN',
-        link: '/zh-CN/',
-        themeConfig: localeTheme('zh-CN'),
-      },
-      ...locales,
-    },
-    ...rest,
+    head: options.head ?? buildHead(context.site, context.favicon, context.headExtra),
+    srcExclude: excludePatterns(options.srcExclude),
+    markdown: docsMarkdownConfig(options.markdown),
+    themeConfig: localeThemeFor(context, 'en-US'),
+    locales: mergeLocales(localeDefaults, context.locales),
+    ...extraOptions(options),
   };
 };

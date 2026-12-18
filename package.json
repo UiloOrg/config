@@ -1,6 +1,6 @@
 {
   "name": "@uilo/config",
-  "version": "0.2.16",
+  "version": "0.2.18",
   "description": "Uilo 工程配置唯一入口：构建/测试、lint、规则域与 composeConfig",
   "type": "module",
   "main": "./dist/index.js",
@@ -45,10 +45,20 @@
     },
     "./prettier": "./src/lint/prettier.config.mjs",
     "./changelog": "./src/changelog/index.mjs",
-    "./test/node": "./src/test/node.mjs",
-    "./test/playwright": "./src/test/playwright.mjs",
+    "./test/node": {
+      "types": "./src/test/node.d.mts",
+      "import": "./src/test/node.mjs"
+    },
+    "./test/playwright": {
+      "types": "./src/test/playwright.d.mts",
+      "import": "./src/test/playwright.mjs"
+    },
     "./test/jest": "./src/test/jest.cjs",
-    "./lint/eslint/cli": "./src/lint/eslint.cli.mjs"
+    "./lint/eslint/cli": "./src/lint/eslint.cli.mjs",
+    "./docs-site/theme": {
+      "types": "./src/docs-site/theme.d.mts",
+      "import": "./src/docs-site/theme.mjs"
+    }
   },
   "files": [
     "dist",
