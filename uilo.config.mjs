@@ -1,6 +1,8 @@
 import { defineUiloConfig } from '@uilo/config/docs';
+import { cli } from './src/rules/config.mjs';
 
 export default defineUiloConfig({
+  rules: cli,
   docs: {
     package: {
       title: { 'zh-CN': '工程配置入口', 'en-US': 'Project Config' },
