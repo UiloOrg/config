@@ -96,6 +96,22 @@ export interface DocsSiteConfigResult {
  * @param locale 目标语言。 @paramEn locale Target locale.
  */
 export declare const docsSiteLink: (siteId: DocSiteId, locale?: string) => string;
+/**
+ * 合并基础导航与生成的 `docs.site.output.nav`，按语言追加。
+ * @en Merge base navigation with generated `docs.site.output.nav`, appending per locale.
+ * @param base 基础导航映射。 @paramEn base Base navigation map.
+ * @param generated 生成导航映射。 @paramEn generated Generated navigation map.
+ */
+export declare const mergeDocsNav: (
+  base?: Record<string, DocsNavItem[]>,
+  generated?: Record<string, DocsNavItem[]>,
+) => Record<string, DocsNavItem[]>;
+/**
+ * 读取生成的 `nav.json`；文件缺失或格式非法时返回空对象。
+ * @en Read generated `nav.json`; return an empty object when missing or invalid.
+ * @param file 文件路径或 URL。 @paramEn file File path or URL.
+ */
+export declare const readDocsNav: (file: string | URL) => Record<string, DocsNavItem[]>;
 /** 代码高亮主题配置（light / dark）。 */
 export declare const docsCodeTheme: { light: 'github-dark'; dark: 'github-dark' };
 /**

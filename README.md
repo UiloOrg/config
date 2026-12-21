@@ -9,7 +9,7 @@ Unified project configuration for build, test, linting, tsconfig, rule domains a
 **When to use**：Use when adding or changing toolchain and shared configuration for a Uilo project.
 
 - Category: Project Config
-- Since: 0.2.18
+- Since: 0.2.19
 - Repository: [UiloOrg/config](https://github.com/UiloOrg/config)
 - Documentation: [uiloorg.github.io/cli/packages/config](https://uiloorg.github.io/cli/packages/config)
 
@@ -390,6 +390,35 @@ Build the root link for a docs site and locale.
 
 **Returns**：`string`
 
+#### `mergeDocsNav`
+
+```ts
+mergeDocsNav(base?: Record<string, DocsNavItem[]>, generated?: Record<string, DocsNavItem[]>): Record<string, DocsNavItem[]>
+```
+
+Merge base navigation with generated `docs.site.output.nav`, appending per locale.
+
+| Parameter    | Type                            | Default | Description               |
+| ------------ | ------------------------------- | ------- | ------------------------- |
+| `base?`      | `Record<string, DocsNavItem[]>` | —       | Base navigation map.      |
+| `generated?` | `Record<string, DocsNavItem[]>` | —       | Generated navigation map. |
+
+**Returns**：`Record<string, DocsNavItem[]>`
+
+#### `readDocsNav`
+
+```ts
+readDocsNav(file: string | URL): Record<string, DocsNavItem[]>
+```
+
+Read generated `nav.json`; return an empty object when missing or invalid.
+
+| Parameter | Type            | Default | Description       |
+| --------- | --------------- | ------- | ----------------- |
+| `file`    | `string \| URL` | —       | File path or URL. |
+
+**Returns**：`Record<string, DocsNavItem[]>`
+
 #### `docsMarkdownConfig`
 
 ```ts
@@ -468,11 +497,11 @@ Define a `uilo.config` object with type inference.
 findUiloConfig(root: string): string | null
 ```
 
-Find `uilo.config.*` from a directory upward.
+Find `uilo.config.*` in the given directory without searching parents.
 
-| Parameter | Type     | Default | Description         |
-| --------- | -------- | ------- | ------------------- |
-| `root`    | `string` | —       | Starting directory. |
+| Parameter | Type     | Default | Description       |
+| --------- | -------- | ------- | ----------------- |
+| `root`    | `string` | —       | Target directory. |
 
 **Returns**：`string | null`
 
@@ -482,11 +511,11 @@ Find `uilo.config.*` from a directory upward.
 loadUiloConfig(root: string, options?: { fresh?: boolean }): LoadedUiloConfig
 ```
 
-Load and validate `uilo.config.*` with cache and warnings.
+Load and validate `uilo.config.*` from the given directory with cache and warnings.
 
 | Parameter  | Type                  | Default | Description                           |
 | ---------- | --------------------- | ------- | ------------------------------------- |
-| `root`     | `string`              | —       | Starting directory.                   |
+| `root`     | `string`              | —       | Target directory.                     |
 | `options?` | `{ fresh?: boolean }` | —       | Load options; `fresh` bypasses cache. |
 
 **Returns**：`LoadedUiloConfig`
@@ -941,7 +970,7 @@ string | Record<string, string>;
 | `output?`        | `DocsPackageOutput`          | `—`     | —           |
 | `examplesOrder?` | `string[]`                   | `—`     | —           |
 | `flushExamples?` | `boolean`                    | `—`     | —           |
-| `readmeBanner?`  | `ReadmeBanner`               | `—`     | —           |
+| `readmeBanner?`  | `ReadmeBanner \| string`     | `—`     | —           |
 | `commands?`      | `CliCommandDoc[]`            | `—`     | —           |
 
 #### `DocsSiteEntrySource`
@@ -966,6 +995,7 @@ string | Record<string, string>;
 | `root?`     | `string` | `—`     | —           |
 | `pages?`    | `string` | `—`     | —           |
 | `sidebar?`  | `string` | `—`     | —           |
+| `nav?`      | `string` | `—`     | —           |
 | `manifest?` | `string` | `—`     | —           |
 | `missing?`  | `string` | `—`     | —           |
 
@@ -1024,6 +1054,14 @@ string | Record<string, string>;
 | `slugs?`          | `string[]`                      | `—`     | —           |
 | `groupOverrides?` | `Record<string, LocalizedText>` | `—`     | —           |
 
+#### `DocsSiteNavItem`
+
+| Field    | Type                | Default | Description |
+| -------- | ------------------- | ------- | ----------- |
+| `text`   | `string`            | `—`     | —           |
+| `link?`  | `string`            | `—`     | —           |
+| `items?` | `DocsSiteNavItem[]` | `—`     | —           |
+
 #### `DocsSiteConfig`
 
 | Field         | Type                                                                | Default | Description |
@@ -1032,7 +1070,7 @@ string | Record<string, string>;
 | `siteId`      | `DocSiteId`                                                         | `—`     | —           |
 | `input?`      | `DocsSiteInput`                                                     | `—`     | —           |
 | `output?`     | `DocsSiteOutput`                                                    | `—`     | —           |
-| `ignore?`     | `string[]`                                                          | `—`     | —           |
+| `ignore?`     | `PathPattern`                                                       | `—`     | —           |
 | `components?` | `'local' \| 'theme'`                                                | `—`     | —           |
 | `routes?`     | `Partial<Record<DocKind, string>>`                                  | `—`     | —           |
 | `categories?` | `Record<string, { label: Record<string, string>; order?: number }>` | `—`     | —           |
@@ -1041,8 +1079,8 @@ string | Record<string, string>;
 | `themePage?`  | `Record<string, DocsThemePage>`                                     | `—`     | —           |
 | `templates?`  | `{ overview?: string; theme?: string }`                             | `—`     | —           |
 | `plugins?`    | `DocsPluginLike[]`                                                  | `—`     | —           |
-| `nav?`        | `unknown[]`                                                         | `—`     | —           |
-| `sidebar?`    | `unknown`                                                           | `—`     | —           |
+| `nav?`        | `Record<string, DocsSiteNavItem[]>`                                 | `—`     | —           |
+| `sidebar?`    | `Record<string, unknown>`                                           | `—`     | —           |
 
 #### `RulesConfigLike`
 

@@ -1,8 +1,32 @@
+import { readFileSync } from 'node:fs';
+
 import { docsSites } from '../docs/index.mjs';
 
 import { docsCodeTheme } from './theme.mjs';
 
 export { docsSites, siteUrl } from '../docs/index.mjs';
+
+export const mergeDocsNav = (base = {}, generated = {}) => {
+  const locales = new Set([...Object.keys(base ?? {}), ...Object.keys(generated ?? {})]);
+  return Object.fromEntries(
+    [...locales].map((locale) => [
+      locale,
+      [
+        ...(Array.isArray(base?.[locale]) ? base[locale] : []),
+        ...(Array.isArray(generated?.[locale]) ? generated[locale] : []),
+      ],
+    ]),
+  );
+};
+
+export const readDocsNav = (file) => {
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+};
 
 const SITE_REPOS = {
   root: 'uilo-stack',

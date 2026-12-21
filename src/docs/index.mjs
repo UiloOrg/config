@@ -238,6 +238,9 @@ const validatePackageInput = (input, issues) => {
   validatePatternTemplates(input.templates, ['readme', 'page'], PACKAGE_INPUT_LABEL, issues);
 };
 
+const isIgnorePattern = (value) =>
+  (Array.isArray(value) && value.length === 0) || isPathPattern(value);
+
 const validatePackageOutput = (output, issues) => {
   if (!output || typeof output !== 'object' || Array.isArray(output)) {
     issues.push('docs.package.output 必须是对象');
@@ -260,6 +263,124 @@ const validatePackageText = (pkg, issues) => {
   }
 };
 
+const validateReadmeBanner = (banner, issues) => {
+  if (banner === undefined || isString(banner)) return;
+  if (!banner || typeof banner !== 'object' || Array.isArray(banner)) {
+    issues.push('docs.package.readmeBanner 必须是图片路径或横幅配置对象');
+    return;
+  }
+  for (const key of ['light', 'dark', 'alt']) {
+    if (banner[key] !== undefined && !isString(banner[key])) {
+      issues.push(`docs.package.readmeBanner.${key} 必须是非空字符串`);
+    }
+  }
+  if (banner.width !== undefined && (!Number.isInteger(banner.width) || banner.width <= 0)) {
+    issues.push('docs.package.readmeBanner.width 必须是正整数');
+  }
+};
+
+const validateCliArgs = (args, prefix, issues) => {
+  if (args === undefined) return;
+  if (!Array.isArray(args)) {
+    issues.push(`${prefix} 必须是数组`);
+    return;
+  }
+  args.forEach((arg, index) => {
+    if (!arg || typeof arg !== 'object' || !isString(arg.name)) {
+      issues.push(`${prefix}[${index}] 需要 name`);
+      return;
+    }
+    if (!isLocalizedText(arg.description)) {
+      issues.push(`${prefix}[${index}].description 必须是本地化文案`);
+    }
+  });
+};
+
+const validateCliOptions = (options, prefix, issues) => {
+  if (options === undefined) return;
+  if (!Array.isArray(options)) {
+    issues.push(`${prefix} 必须是数组`);
+    return;
+  }
+  options.forEach((option, index) => {
+    if (!option || typeof option !== 'object' || !isString(option.name)) {
+      issues.push(`${prefix}[${index}] 需要 name`);
+      return;
+    }
+    if (!isLocalizedText(option.description)) {
+      issues.push(`${prefix}[${index}].description 必须是本地化文案`);
+    }
+    if (option.type !== undefined && !['string', 'boolean', 'number'].includes(option.type)) {
+      issues.push(`${prefix}[${index}].type 必须是 string | boolean | number`);
+    }
+  });
+};
+
+const validateCliExamples = (examples, prefix, issues) => {
+  if (examples === undefined) return;
+  if (!Array.isArray(examples)) {
+    issues.push(`${prefix} 必须是数组`);
+    return;
+  }
+  examples.forEach((example, index) => {
+    if (!example || typeof example !== 'object' || !isString(example.key)) {
+      issues.push(`${prefix}[${index}] 需要 key`);
+      return;
+    }
+    if (!isLocalizedText(example.title)) {
+      issues.push(`${prefix}[${index}].title 必须是本地化文案`);
+    }
+    if (!isString(example.code)) {
+      issues.push(`${prefix}[${index}].code 必须是非空字符串`);
+    }
+  });
+};
+
+const validateCommands = (commands, issues) => {
+  if (commands === undefined) return;
+  if (!Array.isArray(commands)) {
+    issues.push('docs.package.commands 必须是数组');
+    return;
+  }
+  commands.forEach((command, index) => {
+    const prefix = `docs.package.commands[${index}]`;
+    if (!command || typeof command !== 'object' || Array.isArray(command)) {
+      issues.push(`${prefix} 必须是命令对象`);
+      return;
+    }
+    if (!isString(command.name)) issues.push(`${prefix}.name 必须是非空字符串`);
+    if (!isLocalizedText(command.summary)) {
+      issues.push(`${prefix}.summary 必须是本地化文案`);
+    }
+    if (command.usage !== undefined && !isString(command.usage)) {
+      issues.push(`${prefix}.usage 必须是非空字符串`);
+    }
+    if (
+      command.aliases !== undefined &&
+      (!Array.isArray(command.aliases) || !command.aliases.every(isString))
+    ) {
+      issues.push(`${prefix}.aliases 必须是字符串数组`);
+    }
+    validateCliArgs(command.args, `${prefix}.args`, issues);
+    validateCliOptions(command.options, `${prefix}.options`, issues);
+    validateCliExamples(command.examples, `${prefix}.examples`, issues);
+  });
+};
+
+const validatePackageBuildOptions = (pkg, issues) => {
+  if (
+    pkg.examplesOrder !== undefined &&
+    (!Array.isArray(pkg.examplesOrder) || !pkg.examplesOrder.every(isString))
+  ) {
+    issues.push('docs.package.examplesOrder 必须是字符串数组');
+  }
+  if (pkg.flushExamples !== undefined && typeof pkg.flushExamples !== 'boolean') {
+    issues.push('docs.package.flushExamples 必须是布尔值');
+  }
+  validateReadmeBanner(pkg.readmeBanner, issues);
+  validateCommands(pkg.commands, issues);
+};
+
 const validatePackage = (pkg, issues) => {
   if (!DOC_KINDS.includes(pkg.kind)) {
     issues.push(`docs.package.kind 必须是 ${DOC_KINDS.join(' | ')}`);
@@ -271,9 +392,7 @@ const validatePackage = (pkg, issues) => {
   if (pkg.input !== undefined) validatePackageInput(pkg.input, issues);
   if (pkg.output !== undefined) validatePackageOutput(pkg.output, issues);
   validatePackageText(pkg, issues);
-  if (pkg.commands !== undefined && !Array.isArray(pkg.commands)) {
-    issues.push('docs.package.commands 必须是数组');
-  }
+  validatePackageBuildOptions(pkg, issues);
   for (const [key, replacement] of [
     ['source', 'docs.package.input'],
     ['i18n', 'docs.package.input.i18n / docs.package.input.cliLocales'],
@@ -293,7 +412,7 @@ const validateEntrySources = (entries, prefix, issues) => {
       issues.push(`${prefix}[${index}] 需要 dir 与 group`);
       return;
     }
-    if (source.ignore !== undefined && !isPathPattern(source.ignore)) {
+    if (source.ignore !== undefined && !isIgnorePattern(source.ignore)) {
       issues.push(`${prefix}[${index}].ignore 必须是路径或 glob 路径`);
     }
   });
@@ -315,7 +434,7 @@ const validateSiteOutput = (output, issues) => {
   }
   validateStringFields(
     output,
-    ['root', 'pages', 'sidebar', 'manifest', 'missing'],
+    ['root', 'pages', 'sidebar', 'manifest', 'missing', 'nav'],
     'docs.site.output',
     issues,
   );
@@ -361,6 +480,17 @@ const validateAreaOverrides = (overrides, index, issues) => {
   }
 };
 
+const validateAreaFilters = (area, index, issues) => {
+  if (area.kinds !== undefined) {
+    if (!Array.isArray(area.kinds) || !area.kinds.every((kind) => DOC_KINDS.includes(kind))) {
+      issues.push(`docs.site.areas[${index}].kinds 必须是 ${DOC_KINDS.join(' | ')} 数组`);
+    }
+  }
+  if (area.slugs !== undefined && (!Array.isArray(area.slugs) || !area.slugs.every(isString))) {
+    issues.push(`docs.site.areas[${index}].slugs 必须是字符串数组`);
+  }
+};
+
 const validateArea = (area, index, issues) => {
   if (!area || !isString(area.id) || !isString(area.path)) {
     issues.push(`docs.site.areas[${index}] 需要 id 与 path`);
@@ -374,12 +504,7 @@ const validateArea = (area, index, issues) => {
       issues.push(`docs.site.areas[${index}].${key} 必须是本地化文案`);
     }
   }
-  if (area.kinds !== undefined && !Array.isArray(area.kinds)) {
-    issues.push(`docs.site.areas[${index}].kinds 必须是数组`);
-  }
-  if (area.slugs !== undefined && !Array.isArray(area.slugs)) {
-    issues.push(`docs.site.areas[${index}].slugs 必须是数组`);
-  }
+  validateAreaFilters(area, index, issues);
   validateAreaOverrides(area.groupOverrides, index, issues);
 };
 
@@ -433,8 +558,13 @@ const validateCategory = (key, value, issues) => {
     issues.push(`docs.site.categories.${key} 必须是对象`);
     return;
   }
-  if (!value.label || typeof value.label !== 'object' || Array.isArray(value.label)) {
-    issues.push(`docs.site.categories.${key}.label 必须是按语言组织的对象`);
+  if (
+    !value.label ||
+    typeof value.label !== 'object' ||
+    Array.isArray(value.label) ||
+    !Object.values(value.label).every(isString)
+  ) {
+    issues.push(`docs.site.categories.${key}.label 必须是按语言组织的字符串对象`);
   }
   if (value.order !== undefined && !Number.isFinite(value.order)) {
     issues.push(`docs.site.categories.${key}.order 必须是数字`);
@@ -459,8 +589,28 @@ const validatePlugins = (plugins, issues) => {
   plugins.forEach((plugin, index) => {
     if (!plugin || typeof plugin !== 'object' || !isString(plugin.name)) {
       issues.push(`docs.site.plugins[${index}] 必须是带 name 的插件对象`);
+      return;
+    }
+    if (plugin.order !== undefined && !Number.isFinite(plugin.order)) {
+      issues.push(`docs.site.plugins[${index}].order 必须是数字`);
     }
   });
+};
+
+const validateSiteNav = (nav, issues) => {
+  if (nav === undefined) return;
+  if (!nav || typeof nav !== 'object' || Array.isArray(nav)) {
+    issues.push('docs.site.nav 必须是按语言组织的导航项对象');
+    return;
+  }
+  for (const [locale, items] of Object.entries(nav)) {
+    if (
+      !Array.isArray(items) ||
+      !items.every((item) => item && typeof item === 'object' && isString(item.text))
+    ) {
+      issues.push(`docs.site.nav.${locale} 必须是带 text 的导航项数组`);
+    }
+  }
 };
 
 const validateSite = (site, issues) => {
@@ -468,8 +618,8 @@ const validateSite = (site, issues) => {
     issues.push(`docs.site.siteId 必须是 ${DOC_SITE_IDS.join(' | ')}`);
   }
   validateSitePaths(site, issues);
-  if (site.ignore !== undefined && !Array.isArray(site.ignore)) {
-    issues.push('docs.site.ignore 必须是字符串数组');
+  if (site.ignore !== undefined && !isIgnorePattern(site.ignore)) {
+    issues.push('docs.site.ignore 必须是路径或 glob 路径（单个或数组）');
   }
   if (site.components !== undefined && !['local', 'theme'].includes(site.components)) {
     issues.push('docs.site.components 必须是 local | theme');
@@ -484,8 +634,12 @@ const validateSite = (site, issues) => {
   validateThemePage(site.themePage, issues);
   validateTemplates(site.templates, ['overview', 'theme'], 'docs.site', issues);
   validatePlugins(site.plugins, issues);
-  if (site.nav !== undefined && !Array.isArray(site.nav)) {
-    issues.push('docs.site.nav 必须是数组');
+  validateSiteNav(site.nav, issues);
+  if (
+    site.sidebar !== undefined &&
+    (!site.sidebar || typeof site.sidebar !== 'object' || Array.isArray(site.sidebar))
+  ) {
+    issues.push('docs.site.sidebar 必须是对象');
   }
 };
 

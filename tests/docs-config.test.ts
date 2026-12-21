@@ -12,7 +12,12 @@ import {
   siteUrl,
   validateUiloConfig,
 } from '../src/docs/index.mjs';
-import { defineDocsSiteConfig, docsSiteLink } from '../src/docs-site/index.mjs';
+import {
+  defineDocsSiteConfig,
+  docsSiteLink,
+  mergeDocsNav,
+  readDocsNav,
+} from '../src/docs-site/index.mjs';
 
 const roots: string[] = [];
 
@@ -169,6 +174,35 @@ test('validateUiloConfig validates EJS template paths', () => {
   assert.ok(issues.some((item) => item.includes('docs.site.templates.overview')));
 });
 
+test('docs-site nav helpers merge generated navigation and tolerate missing files', async () => {
+  const root = await tempRoot();
+  const file = join(root, 'nav.json');
+  await writeFile(
+    file,
+    JSON.stringify({ 'en-US': [{ text: 'Reports', link: '/reports/' }] }, null, 2),
+  );
+
+  assert.deepEqual(readDocsNav(file), {
+    'en-US': [{ text: 'Reports', link: '/reports/' }],
+  });
+  assert.deepEqual(readDocsNav(join(root, 'missing.json')), {});
+  await writeFile(file, '[]');
+  assert.deepEqual(readDocsNav(file), {});
+  assert.deepEqual(
+    mergeDocsNav(
+      { 'en-US': [{ text: 'Guide', link: '/guide/' }], 'zh-CN': [{ text: '指南' }] },
+      { 'en-US': [{ text: 'Reports', link: '/reports/' }] },
+    ),
+    {
+      'en-US': [
+        { text: 'Guide', link: '/guide/' },
+        { text: 'Reports', link: '/reports/' },
+      ],
+      'zh-CN': [{ text: '指南' }],
+    },
+  );
+});
+
 test('defineDocsSiteConfig centralizes base, locales, site switcher and sidebar', () => {
   const config = defineDocsSiteConfig({
     siteId: 'kit',
@@ -275,6 +309,120 @@ test('defineDocsSiteConfig localizes description/footer and keeps factory defaul
   assert.equal(zh.themeConfig.outline.label, '自定义目录');
   assert.equal(zh.themeConfig.sidebar['/zh-CN/guide/']?.length, 0);
   assert.ok(zh.themeConfig.nav.some((item) => item.link === '/zh-CN/guide/'));
+});
+
+test('validateUiloConfig accepts documented package build fields and nav output', () => {
+  assert.deepEqual(
+    validateUiloConfig({
+      docs: {
+        package: {
+          kind: 'cli',
+          name: 'uilo-demo',
+          slug: 'demo',
+          siteId: 'cli',
+          sitePath: 'cli/demo',
+          examplesOrder: ['BasicDemo'],
+          flushExamples: true,
+          readmeBanner: 'banner.svg',
+          commands: [
+            {
+              name: 'demo',
+              aliases: ['d'],
+              summary: { 'zh-CN': '演示', 'en-US': 'Demo' },
+              usage: 'uilo-demo <name>',
+              args: [{ name: 'name', required: true, description: '名称' }],
+              options: [
+                {
+                  name: '--watch',
+                  alias: '-w',
+                  type: 'boolean',
+                  description: { 'zh-CN': '监听', 'en-US': 'Watch' },
+                },
+              ],
+              examples: [
+                {
+                  key: 'basic',
+                  title: { 'zh-CN': '基础', 'en-US': 'Basic' },
+                  code: 'uilo-demo app',
+                },
+              ],
+            },
+          ],
+        },
+        site: {
+          siteId: 'cli',
+          ignore: '**/legacy/**',
+          input: { entries: [{ dir: 'packages/*', group: 'cli' }] },
+          output: { root: 'docs', nav: 'config/nav.json' },
+          nav: { 'en-US': [{ text: 'Guide', link: '/guide/' }] },
+          sidebar: { 'en-US': { '/guide/': [{ text: 'Start', items: [] }] } },
+        },
+      },
+    }),
+    [],
+  );
+
+  const issues = validateUiloConfig({
+    docs: {
+      package: {
+        kind: 'library',
+        examplesOrder: [1] as unknown as string[],
+        flushExamples: 'yes' as unknown as boolean,
+        readmeBanner: { width: 0 },
+        commands: [
+          {
+            name: '',
+            summary: '',
+            aliases: 'bad' as unknown as string[],
+            options: [{ name: '--bad', type: 'array' }],
+            examples: [{ key: '', title: '', code: '' }],
+          },
+        ],
+      },
+      site: {
+        siteId: 'cli',
+        ignore: [1] as unknown as string[],
+        input: { entries: [{ dir: 'packages/*', group: 'cli' }] },
+        output: { root: 'docs', nav: 1 as unknown as string },
+        categories: { tools: { label: { 'zh-CN': 1 as unknown as string } } },
+        areas: [
+          {
+            id: 'tools',
+            path: 'tools',
+            title: '工具',
+            kinds: ['widget'],
+            slugs: [1],
+          },
+        ],
+        plugins: [{ name: 'bad-order', order: 'first' }],
+        nav: { 'en-US': [{ link: '/missing-text' }] },
+        sidebar: [],
+      },
+    },
+  } as unknown as Parameters<typeof validateUiloConfig>[0]);
+  for (const field of [
+    'docs.package.examplesOrder',
+    'docs.package.flushExamples',
+    'docs.package.readmeBanner.width',
+    'docs.package.commands[0].name',
+    'docs.package.commands[0].summary',
+    'docs.package.commands[0].aliases',
+    'docs.package.commands[0].options[0].type',
+    'docs.package.commands[0].examples[0]',
+    'docs.site.ignore',
+    'docs.site.output.nav',
+    'docs.site.categories.tools.label',
+    'docs.site.areas[0].kinds',
+    'docs.site.areas[0].slugs',
+    'docs.site.plugins[0].order',
+    'docs.site.nav.en-US',
+    'docs.site.sidebar',
+  ]) {
+    assert.ok(
+      issues.some((item) => item.includes(field)),
+      `expected issue for ${field}, got: ${issues.join('; ')}`,
+    );
+  }
 });
 
 test('validateUiloConfig accepts canonical docs input/output shapes', () => {

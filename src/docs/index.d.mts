@@ -149,8 +149,8 @@ export interface DocsPackageConfig {
   examplesOrder?: string[];
   /** 是否将生成的示例代码块标记为 flush。 */
   flushExamples?: boolean;
-  /** README 顶部横幅图片配置。 */
-  readmeBanner?: ReadmeBanner;
+  /** README 顶部横幅图片配置，可传图片路径字符串或对象。 */
+  readmeBanner?: ReadmeBanner | string;
   /** 静态声明的 CLI 命令文档（无需解析源码时使用）。 */
   commands?: CliCommandDoc[];
 }
@@ -181,6 +181,8 @@ export interface DocsSiteOutput {
   pages?: string;
   /** sidebar 输出文件，默认 {root}/.vitepress/sidebar.json。 */
   sidebar?: string;
+  /** 插件 addNav 收集到的导航栏输出文件，默认 {root}/.vitepress/nav.json。 */
+  nav?: string;
   /** manifest 输出文件，默认 {root}/.uilo-docs/manifest.json。 */
   manifest?: string;
   /** i18n 缺失报告，默认 {root}/i18n-missing.json。 */
@@ -263,6 +265,18 @@ export interface DocsSiteAreaConfig {
   groupOverrides?: Record<string, LocalizedText>;
 }
 
+/** 站点导航项（按语言组织后合并进 output.nav）。 */
+export interface DocsSiteNavItem {
+  /** 显示文本。 */
+  text: string;
+  /** 链接地址。 */
+  link?: string;
+  /** 子导航项。 */
+  items?: DocsSiteNavItem[];
+  /** 其他导航字段。 */
+  [key: string]: unknown;
+}
+
 /** 聚合站点配置：输入条目来源、产物路径与站点导航扩展。 */
 export interface DocsSiteConfig {
   /** 生成文档时同时为各条目写入 README。 */
@@ -273,8 +287,8 @@ export interface DocsSiteConfig {
   input?: DocsSiteInput;
   /** 生成内容输出路径。 */
   output?: DocsSiteOutput;
-  /** 生成时忽略的路径或 glob 列表。 */
-  ignore?: string[];
+  /** 生成时忽略的路径或 glob（单个或数组）。 */
+  ignore?: PathPattern;
   /** 文档方法：local 使用本地组件，theme 由 docs-theme 提供。 */
   components?: 'local' | 'theme';
   /** 文档类型到站点路由的映射，默认 components/packages/cli/guide。 */
@@ -285,16 +299,16 @@ export interface DocsSiteConfig {
   overview?: DocsSiteOverviewConfig;
   /** 一级分区配置列表。 */
   areas?: DocsSiteAreaConfig[];
-  /** 站点主题页（按 key 对应页面 data）。 */
+  /** 站点主题页（按语言 key，例如 zh-CN / en-US）。 */
   themePage?: Record<string, DocsThemePage>;
-  /** 站点级模板扩展（由站点/插件消费）。 */
+  /** 站点级模板扩展：overview / theme 覆盖总览页与主题页（由核心生成器消费）。 */
   templates?: { overview?: string; theme?: string };
   /** 站点插件列表。 */
   plugins?: DocsPluginLike[];
-  /** 站点导航扩展，透传给站点插件或 VitePress 配置。 */
-  nav?: unknown[];
-  /** 站点侧栏扩展，透传给站点插件或 VitePress 配置。 */
-  sidebar?: unknown;
+  /** 站点导航扩展，按语言追加到 `docs.site.output.nav`。 */
+  nav?: Record<string, DocsSiteNavItem[]>;
+  /** 站点侧栏扩展，递归合并进 `docs.site.output.sidebar`（数组追加、对象合并）。 */
+  sidebar?: Record<string, unknown>;
 }
 
 /** 兼容的规则配置结构。 */
@@ -383,15 +397,15 @@ export declare const docsSites: Record<DocSiteId, DocsSiteDefinition>;
  */
 export declare const defineUiloConfig: <T extends UiloConfig>(config: T) => T;
 /**
- * 从目录向上查找 `uilo.config.*`。
- * @en Find `uilo.config.*` from a directory upward.
- * @param root 起始目录。 @paramEn root Starting directory.
+ * 在指定目录查找 `uilo.config.*`，不向父目录搜索。
+ * @en Find `uilo.config.*` in the given directory without searching parents.
+ * @param root 目标目录。 @paramEn root Target directory.
  */
 export declare const findUiloConfig: (root: string) => string | null;
 /**
- * 查找、加载并校验 `uilo.config.*`，带缓存与兼容警告。
- * @en Load and validate `uilo.config.*` with cache and warnings.
- * @param root 起始目录。 @paramEn root Starting directory.
+ * 在指定目录查找、加载并校验 `uilo.config.*`，带缓存与兼容警告。
+ * @en Load and validate `uilo.config.*` from the given directory with cache and warnings.
+ * @param root 目标目录。 @paramEn root Target directory.
  * @param options 加载选项；`fresh` 为 true 时忽略缓存。 @paramEn options Load options; `fresh` bypasses cache.
  */
 export declare const loadUiloConfig: (

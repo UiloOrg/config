@@ -9,7 +9,7 @@
 **何时使用**：新增或调整 Uilo 项目的工具链与共享配置时使用。
 
 - 分类：工程配置
-- 起始版本：0.2.18
+- 起始版本：0.2.19
 - 仓库：[UiloOrg/config](https://github.com/UiloOrg/config)
 - 文档：[uiloorg.github.io/cli/zh-CN/packages/config](https://uiloorg.github.io/cli/zh-CN/packages/config)
 
@@ -390,6 +390,35 @@ docsSiteLink(siteId: DocSiteId, locale?: string): string
 
 **返回值**：`string`
 
+#### `mergeDocsNav`
+
+```ts
+mergeDocsNav(base?: Record<string, DocsNavItem[]>, generated?: Record<string, DocsNavItem[]>): Record<string, DocsNavItem[]>
+```
+
+合并基础导航与生成的 `docs.site.output.nav`，按语言追加。
+
+| 参数         | 类型                            | 默认值 | 说明           |
+| ------------ | ------------------------------- | ------ | -------------- |
+| `base?`      | `Record<string, DocsNavItem[]>` | —      | 基础导航映射。 |
+| `generated?` | `Record<string, DocsNavItem[]>` | —      | 生成导航映射。 |
+
+**返回值**：`Record<string, DocsNavItem[]>`
+
+#### `readDocsNav`
+
+```ts
+readDocsNav(file: string | URL): Record<string, DocsNavItem[]>
+```
+
+读取生成的 `nav.json`；文件缺失或格式非法时返回空对象。
+
+| 参数   | 类型            | 默认值 | 说明             |
+| ------ | --------------- | ------ | ---------------- |
+| `file` | `string \| URL` | —      | 文件路径或 URL。 |
+
+**返回值**：`Record<string, DocsNavItem[]>`
+
 #### `docsMarkdownConfig`
 
 ```ts
@@ -468,11 +497,11 @@ defineUiloConfig<T extends UiloConfig>(config: T): T
 findUiloConfig(root: string): string | null
 ```
 
-从目录向上查找 `uilo.config.*`。
+在指定目录查找 `uilo.config.*`，不向父目录搜索。
 
 | 参数   | 类型     | 默认值 | 说明       |
 | ------ | -------- | ------ | ---------- |
-| `root` | `string` | —      | 起始目录。 |
+| `root` | `string` | —      | 目标目录。 |
 
 **返回值**：`string | null`
 
@@ -482,11 +511,11 @@ findUiloConfig(root: string): string | null
 loadUiloConfig(root: string, options?: { fresh?: boolean }): LoadedUiloConfig
 ```
 
-查找、加载并校验 `uilo.config.*`，带缓存与兼容警告。
+在指定目录查找、加载并校验 `uilo.config.*`，带缓存与兼容警告。
 
 | 参数       | 类型                  | 默认值 | 说明                                   |
 | ---------- | --------------------- | ------ | -------------------------------------- |
-| `root`     | `string`              | —      | 起始目录。                             |
+| `root`     | `string`              | —      | 目标目录。                             |
 | `options?` | `{ fresh?: boolean }` | —      | 加载选项；`fresh` 为 true 时忽略缓存。 |
 
 **返回值**：`LoadedUiloConfig`
@@ -997,7 +1026,7 @@ README 顶部横幅图片配置。
 | `output?`        | `DocsPackageOutput`          | `—`    | README 输出：按角色拆分的配置。                         |
 | `examplesOrder?` | `string[]`                   | `—`    | 示例排序列表，按 key 显式排列。                         |
 | `flushExamples?` | `boolean`                    | `—`    | 是否将生成的示例代码块标记为 flush。                    |
-| `readmeBanner?`  | `ReadmeBanner`               | `—`    | README 顶部横幅图片配置。                               |
+| `readmeBanner?`  | `ReadmeBanner \| string`     | `—`    | README 顶部横幅图片配置，可传图片路径字符串或对象。     |
 | `commands?`      | `CliCommandDoc[]`            | `—`    | 静态声明的 CLI 命令文档（无需解析源码时使用）。         |
 
 #### `DocsSiteEntrySource`
@@ -1023,13 +1052,14 @@ README 顶部横幅图片配置。
 
 站点输出配置：页面与各类产物分开配置。
 
-| 字段        | 类型     | 默认值 | 说明                                                      |
-| ----------- | -------- | ------ | --------------------------------------------------------- |
-| `root?`     | `string` | `—`    | 输出根目录，默认 ../docs。                                |
-| `pages?`    | `string` | `—`    | 生成页面目录，默认 {root}。                               |
-| `sidebar?`  | `string` | `—`    | sidebar 输出文件，默认 {root}/.vitepress/sidebar.json。   |
-| `manifest?` | `string` | `—`    | manifest 输出文件，默认 {root}/.uilo-docs/manifest.json。 |
-| `missing?`  | `string` | `—`    | i18n 缺失报告，默认 {root}/i18n-missing.json。            |
+| 字段        | 类型     | 默认值 | 说明                                                                  |
+| ----------- | -------- | ------ | --------------------------------------------------------------------- |
+| `root?`     | `string` | `—`    | 输出根目录，默认 ../docs。                                            |
+| `pages?`    | `string` | `—`    | 生成页面目录，默认 {root}。                                           |
+| `sidebar?`  | `string` | `—`    | sidebar 输出文件，默认 {root}/.vitepress/sidebar.json。               |
+| `nav?`      | `string` | `—`    | 插件 addNav 收集到的导航栏输出文件，默认 {root}/.vitepress/nav.json。 |
+| `manifest?` | `string` | `—`    | manifest 输出文件，默认 {root}/.uilo-docs/manifest.json。             |
+| `missing?`  | `string` | `—`    | i18n 缺失报告，默认 {root}/i18n-missing.json。                        |
 
 #### `DocsPluginLike`
 
@@ -1098,27 +1128,37 @@ README 顶部横幅图片配置。
 | `slugs?`          | `string[]`                      | `—`    | 进入该分区的 slug 列表。         |
 | `groupOverrides?` | `Record<string, LocalizedText>` | `—`    | 覆盖分区内分组标签（本地化）。   |
 
+#### `DocsSiteNavItem`
+
+站点导航项（按语言组织后合并进 output.nav）。
+
+| 字段     | 类型                | 默认值 | 说明       |
+| -------- | ------------------- | ------ | ---------- |
+| `text`   | `string`            | `—`    | 显示文本。 |
+| `link?`  | `string`            | `—`    | 链接地址。 |
+| `items?` | `DocsSiteNavItem[]` | `—`    | 子导航项。 |
+
 #### `DocsSiteConfig`
 
 聚合站点配置：输入条目来源、产物路径与站点导航扩展。
 
-| 字段          | 类型                                                                | 默认值 | 说明                                                           |
-| ------------- | ------------------------------------------------------------------- | ------ | -------------------------------------------------------------- |
-| `readmes?`    | `boolean`                                                           | `—`    | 生成文档时同时为各条目写入 README。                            |
-| `siteId`      | `DocSiteId`                                                         | `—`    | 站点标识。                                                     |
-| `input?`      | `DocsSiteInput`                                                     | `—`    | 站点输入条目与路径基准。                                       |
-| `output?`     | `DocsSiteOutput`                                                    | `—`    | 生成内容输出路径。                                             |
-| `ignore?`     | `string[]`                                                          | `—`    | 生成时忽略的路径或 glob 列表。                                 |
-| `components?` | `'local' \| 'theme'`                                                | `—`    | 文档方法：local 使用本地组件，theme 由 docs-theme 提供。       |
-| `routes?`     | `Partial<Record<DocKind, string>>`                                  | `—`    | 文档类型到站点路由的映射，默认 components/packages/cli/guide。 |
-| `categories?` | `Record<string, { label: Record<string, string>; order?: number }>` | `—`    | 分类 key 到本地化标签与排序的对象。                            |
-| `overview?`   | `DocsSiteOverviewConfig`                                            | `—`    | 站点总览页配置。                                               |
-| `areas?`      | `DocsSiteAreaConfig[]`                                              | `—`    | 一级分区配置列表。                                             |
-| `themePage?`  | `Record<string, DocsThemePage>`                                     | `—`    | 站点主题页（按 key 对应页面 data）。                           |
-| `templates?`  | `{ overview?: string; theme?: string }`                             | `—`    | 站点级模板扩展（由站点/插件消费）。                            |
-| `plugins?`    | `DocsPluginLike[]`                                                  | `—`    | 站点插件列表。                                                 |
-| `nav?`        | `unknown[]`                                                         | `—`    | 站点导航扩展，透传给站点插件或 VitePress 配置。                |
-| `sidebar?`    | `unknown`                                                           | `—`    | 站点侧栏扩展，透传给站点插件或 VitePress 配置。                |
+| 字段          | 类型                                                                | 默认值 | 说明                                                                        |
+| ------------- | ------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------- |
+| `readmes?`    | `boolean`                                                           | `—`    | 生成文档时同时为各条目写入 README。                                         |
+| `siteId`      | `DocSiteId`                                                         | `—`    | 站点标识。                                                                  |
+| `input?`      | `DocsSiteInput`                                                     | `—`    | 站点输入条目与路径基准。                                                    |
+| `output?`     | `DocsSiteOutput`                                                    | `—`    | 生成内容输出路径。                                                          |
+| `ignore?`     | `PathPattern`                                                       | `—`    | 生成时忽略的路径或 glob（单个或数组）。                                     |
+| `components?` | `'local' \| 'theme'`                                                | `—`    | 文档方法：local 使用本地组件，theme 由 docs-theme 提供。                    |
+| `routes?`     | `Partial<Record<DocKind, string>>`                                  | `—`    | 文档类型到站点路由的映射，默认 components/packages/cli/guide。              |
+| `categories?` | `Record<string, { label: Record<string, string>; order?: number }>` | `—`    | 分类 key 到本地化标签与排序的对象。                                         |
+| `overview?`   | `DocsSiteOverviewConfig`                                            | `—`    | 站点总览页配置。                                                            |
+| `areas?`      | `DocsSiteAreaConfig[]`                                              | `—`    | 一级分区配置列表。                                                          |
+| `themePage?`  | `Record<string, DocsThemePage>`                                     | `—`    | 站点主题页（按语言 key，例如 zh-CN / en-US）。                              |
+| `templates?`  | `{ overview?: string; theme?: string }`                             | `—`    | 站点级模板扩展：overview / theme 覆盖总览页与主题页（由核心生成器消费）。   |
+| `plugins?`    | `DocsPluginLike[]`                                                  | `—`    | 站点插件列表。                                                              |
+| `nav?`        | `Record<string, DocsSiteNavItem[]>`                                 | `—`    | 站点导航扩展，按语言追加到 `docs.site.output.nav`。                         |
+| `sidebar?`    | `Record<string, unknown>`                                           | `—`    | 站点侧栏扩展，递归合并进 `docs.site.output.sidebar`（数组追加、对象合并）。 |
 
 #### `RulesConfigLike`
 
