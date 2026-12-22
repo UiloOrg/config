@@ -63,6 +63,24 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
+`rules` 段支持 `always`、`resident`、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `skills` 分组；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
+
+`skills` 是可选附加扩展：每项为 `{ name, glob, exclude? }` 或 glob 字符串简写，一个 glob 独立分组，只生成 Skill 索引而不内联、复制或分发 Skill。`glob` / `exclude` 为仓库根相对模式（禁止绝对路径、`..` 与软链逃逸）。
+
+```json
+{
+  "rules": {
+    "always": [],
+    "resident": [],
+    "outputs": ["AGENTS.md", "CLAUDE.md"],
+    "skills": [
+      { "name": "项目 Skill", "glob": "skills/*", "exclude": ["skills/archive/**"] },
+      { "name": "Kit Skill", "glob": "packages/kit/skills/*" }
+    ]
+  }
+}
+```
+
 ## 入口速查
 
 | 场景                 | 入口                                             | 说明                                                                                                                        |
@@ -156,4 +174,4 @@ export default defineUiloConfig({
 
 ## 命令
 
-CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则校验命令 `uilo-rules` 由 `@uilo/cli-rules` 提供。本包只负责配置与类型入口，不再内置这两个 CLI。
+CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则文档构建命令 `uilo-rules` 由 `@uilo/cli-rules` 提供。本包只负责配置与类型入口，不再内置这两个 CLI。

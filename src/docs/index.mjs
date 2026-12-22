@@ -673,9 +673,91 @@ const validateCli = (cli, issues) => {
   if (cli.i18n !== undefined) validateCliI18n(cli.i18n, issues);
 };
 
+const RULE_OUTPUT_FILES = ['AGENTS.md', 'CLAUDE.md'];
+
+const isSafeRepoPattern = (value) => {
+  if (typeof value !== 'string') return false;
+  const pattern = value.trim().replaceAll('\\', '/');
+  if (!pattern || pattern.startsWith('!') || pattern.startsWith('~')) return false;
+  if (path.posix.isAbsolute(pattern) || /^[A-Za-z]:\//.test(pattern)) return false;
+  return !pattern.split('/').includes('..');
+};
+
+const normalizeSkillExclude = (value) => {
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+};
+
+const readSkillDeclaration = (item, prefix, issues) => {
+  if (typeof item === 'string') {
+    const value = item.trim();
+    return { name: value, glob: value, exclude: [] };
+  }
+  if (item && typeof item === 'object' && !Array.isArray(item)) {
+    return {
+      name: typeof item.name === 'string' ? item.name.trim() : '',
+      glob: typeof item.glob === 'string' ? item.glob.trim() : '',
+      exclude: normalizeSkillExclude(item.exclude),
+    };
+  }
+  issues.push(`${prefix} 必须是非空 glob 字符串或 { name, glob, exclude? }`);
+  return null;
+};
+
+const validateSkillDeclaration = (declaration, prefix, names, issues) => {
+  const { name, glob, exclude } = declaration;
+  if (!name) issues.push(`${prefix}.name 必须是非空字符串`);
+  if (!glob) issues.push(`${prefix}.glob 必须是非空字符串`);
+  else if (!isSafeRepoPattern(glob)) {
+    issues.push(`${prefix}.glob 必须是仓库内相对 glob 路径`);
+  }
+  if (name && names.has(name)) issues.push(`rules.skills 分组名重复：${name}`);
+  if (name) names.add(name);
+  for (const pattern of exclude) {
+    if (!isSafeRepoPattern(pattern)) {
+      issues.push(`${prefix}.exclude 必须是仓库内相对 glob 路径`);
+    }
+  }
+};
+
+const validateSkills = (skills, issues) => {
+  if (skills === undefined) return;
+  if (!Array.isArray(skills)) {
+    issues.push('rules.skills 必须是数组');
+    return;
+  }
+  const names = new Set();
+  skills.forEach((item, index) => {
+    const prefix = `rules.skills[${index}]`;
+    const declaration = readSkillDeclaration(item, prefix, issues);
+    if (declaration) validateSkillDeclaration(declaration, prefix, names, issues);
+  });
+};
+
+const validateRules = (rules, issues) => {
+  if (!rules || typeof rules !== 'object' || Array.isArray(rules)) {
+    issues.push('rules 必须是对象');
+    return;
+  }
+  validateSkills(rules.skills, issues);
+  if (rules.outputs === undefined) return;
+  if (!Array.isArray(rules.outputs) || rules.outputs.length === 0) {
+    issues.push('rules.outputs 必须是非空数组');
+    return;
+  }
+  if (!rules.outputs.every((item) => RULE_OUTPUT_FILES.includes(item))) {
+    issues.push(`rules.outputs 只支持 ${RULE_OUTPUT_FILES.join('、')}`);
+    return;
+  }
+  if (new Set(rules.outputs).size !== rules.outputs.length) {
+    issues.push('rules.outputs 不能重复');
+  }
+};
+
 export const validateUiloConfig = (config) => {
   if (!config || typeof config !== 'object') return ['uilo.config 必须是对象'];
   const issues = [];
+  if (config.rules !== undefined) validateRules(config.rules, issues);
   if (config.cli !== undefined) validateCli(config.cli, issues);
   const docs = config.docs;
   if (docs === undefined) return issues;

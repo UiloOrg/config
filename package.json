@@ -1,6 +1,6 @@
 {
   "name": "@uilo/config",
-  "version": "0.2.20",
+  "version": "0.2.21",
   "description": "Uilo 工程配置唯一入口：构建/测试、lint、规则域与 composeConfig",
   "type": "module",
   "main": "./dist/index.js",

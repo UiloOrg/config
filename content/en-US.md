@@ -63,6 +63,24 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
+The `rules` section supports `always`, `resident`, `outputs` (`AGENTS.md` / `CLAUDE.md`, defaulting to `['AGENTS.md']`) and optional `skills` groups; rule documents are built by `uilo-rules build` from `@uilo/cli-rules`.
+
+`skills` is an optional add-on: each item is `{ name, glob, exclude? }` or a shorthand glob string; each glob is an independent group that only generates a Skill index without inlining, copying or distributing skills. `glob` / `exclude` are repository-root-relative patterns (absolute paths, `..` and symlink escapes are rejected).
+
+```json
+{
+  "rules": {
+    "always": [],
+    "resident": [],
+    "outputs": ["AGENTS.md", "CLAUDE.md"],
+    "skills": [
+      { "name": "Project Skills", "glob": "skills/*", "exclude": ["skills/archive/**"] },
+      { "name": "Kit Skills", "glob": "packages/kit/skills/*" }
+    ]
+  }
+}
+```
+
 ## Entry point reference
 
 | Scenario             | Entry point                                      | Purpose                                                                                                                               |
@@ -156,4 +174,4 @@ Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfi
 
 ## Commands
 
-`uilo-ci` is provided by `@uilo/cli-ci`; `uilo-rules` is provided by `@uilo/cli-rules`. This package provides configuration and types only.
+`uilo-ci` is provided by `@uilo/cli-ci`; the rule document builder command `uilo-rules` is provided by `@uilo/cli-rules`. This package provides configuration and types only.

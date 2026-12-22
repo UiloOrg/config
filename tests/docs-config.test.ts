@@ -565,3 +565,59 @@ test('validateUiloConfig validates site overview and themePage', () => {
   assert.ok(issues.some((issue) => issue.includes('docs.package.title')));
   assert.ok(issues.some((issue) => issue.includes('themePage.en-US.sections')));
 });
+
+test('validateUiloConfig validates rules outputs targets', () => {
+  assert.deepEqual(
+    validateUiloConfig({
+      rules: { always: [], resident: [], outputs: ['AGENTS.md', 'CLAUDE.md'] },
+    }),
+    [],
+  );
+  const issues = validateUiloConfig({
+    rules: { always: [], resident: [], outputs: ['OTHER.md'] },
+  });
+  assert.ok(issues.some((issue) => issue.includes('rules.outputs 只支持')));
+
+  const duplicate = validateUiloConfig({
+    rules: { always: [], resident: [], outputs: ['CLAUDE.md', 'CLAUDE.md'] },
+  });
+  assert.ok(duplicate.some((issue) => issue.includes('rules.outputs 不能重复')));
+});
+
+test('validateUiloConfig validates rules.skills glob groups', () => {
+  assert.deepEqual(
+    validateUiloConfig({
+      rules: {
+        always: [],
+        resident: [],
+        skills: [
+          { name: '项目 Skill', glob: 'skills/*', exclude: ['skills/archive/**'] },
+          'packages/kit/skills/*',
+        ],
+      },
+    }),
+    [],
+  );
+  const invalid = validateUiloConfig({
+    rules: {
+      always: [],
+      resident: [],
+      skills: [
+        { name: 'bad', glob: '/abs/skills/*' },
+        { name: 'bad', glob: 'skills/*', exclude: ['../outside/**'] },
+      ],
+    },
+  });
+  assert.ok(
+    invalid.some((issue) => issue.includes('rules.skills[0].glob 必须是仓库内相对 glob 路径')),
+  );
+  assert.ok(
+    invalid.some((issue) => issue.includes('rules.skills[1].exclude 必须是仓库内相对 glob 路径')),
+  );
+  assert.ok(invalid.some((issue) => issue.includes('rules.skills 分组名重复')));
+
+  const notArray = validateUiloConfig({
+    rules: { always: [], resident: [], skills: 'skills/*' },
+  });
+  assert.ok(notArray.some((issue) => issue.includes('rules.skills 必须是数组')));
+});

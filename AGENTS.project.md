@@ -12,5 +12,5 @@
 
 - 新增配置类型或域先进入本包，再供使用方引用；禁止在子仓复制配置正文。
 - 修改构建、lint 或规则配置必须同步本包测试与代表子仓验证。
-- CI 编排 CLI 不得放回本包，只能由 `@uilo/cli-ci` 提供；规则校验 CLI 不得放回本包，只能由 `@uilo/cli-rules` 提供。
+- CI 编排 CLI 不得放回本包，只能由 `@uilo/cli-ci` 提供；规则文档构建 CLI 不得放回本包，只能由 `@uilo/cli-rules` 提供。
 - `composeConfig` 只深合并 plain object；插件、函数、RegExp、Map、Set 必须原子替换。

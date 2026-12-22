@@ -2,14 +2,12 @@
 
 [English](https://github.com/UiloOrg/config/blob/main/README.md) | 简体中文
 
-> 自动生成，请修改包内 `content/zh-CN.md` 后运行 `pnpm docs:gen`。
-
 统一提供构建、测试、代码检查、tsconfig、规则域与组合能力等项目配置。
 
 **何时使用**：新增或调整 Uilo 项目的工具链与共享配置时使用。
 
 - 分类：工程配置
-- 起始版本：0.2.19
+- 起始版本：0.2.20
 - 仓库：[UiloOrg/config](https://github.com/UiloOrg/config)
 - 文档：[uiloorg.github.io/cli/zh-CN/packages/config](https://uiloorg.github.io/cli/zh-CN/packages/config)
 
@@ -80,6 +78,24 @@ export { default } from '@uilo/config/lint-staged/component';
 import { component } from '@uilo/config/rules';
 
 export default { rules: component };
+```
+
+`rules` 段支持 `always`、`resident`、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `skills` 分组；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
+
+`skills` 是可选附加扩展：每项为 `{ name, glob, exclude? }` 或 glob 字符串简写，一个 glob 独立分组，只生成 Skill 索引而不内联、复制或分发 Skill。`glob` / `exclude` 为仓库根相对模式（禁止绝对路径、`..` 与软链逃逸）。
+
+```json
+{
+  "rules": {
+    "always": [],
+    "resident": [],
+    "outputs": ["AGENTS.md", "CLAUDE.md"],
+    "skills": [
+      { "name": "项目 Skill", "glob": "skills/*", "exclude": ["skills/archive/**"] },
+      { "name": "Kit Skill", "glob": "packages/kit/skills/*" }
+    ]
+  }
+}
 ```
 
 ## 入口速查
@@ -175,7 +191,7 @@ export default defineUiloConfig({
 
 ## 命令
 
-CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则校验命令 `uilo-rules` 由 `@uilo/cli-rules` 提供。本包只负责配置与类型入口，不再内置这两个 CLI。
+CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则文档构建命令 `uilo-rules` 由 `@uilo/cli-rules` 提供。本包只负责配置与类型入口，不再内置这两个 CLI。
 
 ## API
 
@@ -726,14 +742,42 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 
 ### 类型定义
 
+#### `RuleDocumentTarget`
+
+规则文档输出目标。
+
+```ts
+'AGENTS.md' | 'CLAUDE.md';
+```
+
+#### `RuleSkillGroup`
+
+规则 Skill 分组配置。
+
+| 字段       | 类型                 | 默认值 | 说明                  |
+| ---------- | -------------------- | ------ | --------------------- |
+| `name`     | `string`             | `—`    | 分组名。              |
+| `glob`     | `string`             | `—`    | 仓库根相对正向 glob。 |
+| `exclude?` | `string \| string[]` | `—`    | 仓库根相对排除 glob。 |
+
+#### `RuleSkillSource`
+
+Skill 配置项：分组对象或 glob 字符串简写。
+
+```ts
+RuleSkillGroup | string;
+```
+
 #### `RulesConfig`
 
-规则域配置：始终加载与常驻规则项。
+规则域配置：始终加载、常驻规则项、输出目标与可选 Skill 分组。
 
-| 字段       | 类型       | 默认值 | 说明               |
-| ---------- | ---------- | ------ | ------------------ |
-| `always`   | `string[]` | `—`    | 始终加载的规则项。 |
-| `resident` | `string[]` | `—`    | 常驻规则项。       |
+| 字段       | 类型                   | 默认值 | 说明                                                     |
+| ---------- | ---------------------- | ------ | -------------------------------------------------------- |
+| `always`   | `string[]`             | `—`    | 始终加载的规则项。                                       |
+| `resident` | `string[]`             | `—`    | 常驻规则项。                                             |
+| `outputs?` | `RuleDocumentTarget[]` | `—`    | 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 |
+| `skills?`  | `RuleSkillSource[]`    | `—`    | 可选的 Skill glob 分组；仅生成 Skill 索引。              |
 
 #### `ArrayOp`
 
@@ -1164,10 +1208,12 @@ README 顶部横幅图片配置。
 
 兼容的规则配置结构。
 
-| 字段       | 类型       | 默认值 | 说明               |
-| ---------- | ---------- | ------ | ------------------ |
-| `always`   | `string[]` | `—`    | 始终加载的规则项。 |
-| `resident` | `string[]` | `—`    | 常驻规则项。       |
+| 字段       | 类型                   | 默认值 | 说明                                                            |
+| ---------- | ---------------------- | ------ | --------------------------------------------------------------- |
+| `always`   | `string[]`             | `—`    | 始终加载的规则项。                                              |
+| `resident` | `string[]`             | `—`    | 常驻规则项。                                                    |
+| `outputs?` | `RuleDocumentTarget[]` | `—`    | 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。        |
+| `skills?`  | `RuleSkillSource[]`    | `—`    | 可选的 Skill glob 分组；仅生成 Skill 索引，不内联或分发 Skill。 |
 
 #### `CliI18nConfig`
 

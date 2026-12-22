@@ -311,12 +311,32 @@ export interface DocsSiteConfig {
   sidebar?: Record<string, unknown>;
 }
 
+/** 规则文档输出目标。 @en Supported rule document output targets. */
+export type RuleDocumentTarget = 'AGENTS.md' | 'CLAUDE.md';
+
+/** 规则 Skill 分组配置。 @en Rule skill group configuration. */
+export interface RuleSkillGroup {
+  /** 分组名。 @en Group name. */
+  name: string;
+  /** 仓库根相对正向 glob。 @en Root-relative positive glob. */
+  glob: string;
+  /** 仓库根相对排除 glob。 @en Root-relative exclusion globs. */
+  exclude?: string | string[];
+}
+
+/** Skill 配置项：分组对象或 glob 字符串简写。 @en Skill config item: group object or glob shorthand. */
+export type RuleSkillSource = RuleSkillGroup | string;
+
 /** 兼容的规则配置结构。 */
 export interface RulesConfigLike {
   /** 始终加载的规则项。 */
   always: string[];
   /** 常驻规则项。 */
   resident: string[];
+  /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 */
+  outputs?: RuleDocumentTarget[];
+  /** 可选的 Skill glob 分组；仅生成 Skill 索引，不内联或分发 Skill。 */
+  skills?: RuleSkillSource[];
 }
 
 /** CLI 文案语言与目录配置。 */

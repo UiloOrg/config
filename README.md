@@ -2,14 +2,12 @@
 
 English | [简体中文](https://github.com/UiloOrg/config/blob/main/README.zh-CN.md)
 
-> Auto-generated. Edit `content/zh-CN.md` in this package, then run `pnpm docs:gen`.
-
 Unified project configuration for build, test, linting, tsconfig, rule domains and composition.
 
 **When to use**：Use when adding or changing toolchain and shared configuration for a Uilo project.
 
 - Category: Project Config
-- Since: 0.2.19
+- Since: 0.2.20
 - Repository: [UiloOrg/config](https://github.com/UiloOrg/config)
 - Documentation: [uiloorg.github.io/cli/packages/config](https://uiloorg.github.io/cli/packages/config)
 
@@ -80,6 +78,24 @@ export { default } from '@uilo/config/lint-staged/component';
 import { component } from '@uilo/config/rules';
 
 export default { rules: component };
+```
+
+The `rules` section supports `always`, `resident`, `outputs` (`AGENTS.md` / `CLAUDE.md`, defaulting to `['AGENTS.md']`) and optional `skills` groups; rule documents are built by `uilo-rules build` from `@uilo/cli-rules`.
+
+`skills` is an optional add-on: each item is `{ name, glob, exclude? }` or a shorthand glob string; each glob is an independent group that only generates a Skill index without inlining, copying or distributing skills. `glob` / `exclude` are repository-root-relative patterns (absolute paths, `..` and symlink escapes are rejected).
+
+```json
+{
+  "rules": {
+    "always": [],
+    "resident": [],
+    "outputs": ["AGENTS.md", "CLAUDE.md"],
+    "skills": [
+      { "name": "Project Skills", "glob": "skills/*", "exclude": ["skills/archive/**"] },
+      { "name": "Kit Skills", "glob": "packages/kit/skills/*" }
+    ]
+  }
+}
 ```
 
 ## Entry point reference
@@ -175,7 +191,7 @@ Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfi
 
 ## Commands
 
-`uilo-ci` is provided by `@uilo/cli-ci`; `uilo-rules` is provided by `@uilo/cli-rules`. This package provides configuration and types only.
+`uilo-ci` is provided by `@uilo/cli-ci`; the rule document builder command `uilo-rules` is provided by `@uilo/cli-rules`. This package provides configuration and types only.
 
 ## API
 
@@ -724,12 +740,40 @@ Build Playwright E2E config.
 
 ### Type definitions
 
+#### `RuleDocumentTarget`
+
+Supported rule document output targets.
+
+```ts
+'AGENTS.md' | 'CLAUDE.md';
+```
+
+#### `RuleSkillGroup`
+
+Rule skill group configuration.
+
+| Field      | Type                 | Default | Description                    |
+| ---------- | -------------------- | ------- | ------------------------------ |
+| `name`     | `string`             | `—`     | Group name.                    |
+| `glob`     | `string`             | `—`     | Root-relative positive glob.   |
+| `exclude?` | `string \| string[]` | `—`     | Root-relative exclusion globs. |
+
+#### `RuleSkillSource`
+
+Skill config item: group object or glob shorthand.
+
+```ts
+RuleSkillGroup | string;
+```
+
 #### `RulesConfig`
 
-| Field      | Type       | Default | Description |
-| ---------- | ---------- | ------- | ----------- |
-| `always`   | `string[]` | `—`     | —           |
-| `resident` | `string[]` | `—`     | —           |
+| Field      | Type                   | Default | Description |
+| ---------- | ---------------------- | ------- | ----------- |
+| `always`   | `string[]`             | `—`     | —           |
+| `resident` | `string[]`             | `—`     | —           |
+| `outputs?` | `RuleDocumentTarget[]` | `—`     | —           |
+| `skills?`  | `RuleSkillSource[]`    | `—`     | —           |
 
 #### `ArrayOp`
 
@@ -1084,10 +1128,12 @@ string | Record<string, string>;
 
 #### `RulesConfigLike`
 
-| Field      | Type       | Default | Description |
-| ---------- | ---------- | ------- | ----------- |
-| `always`   | `string[]` | `—`     | —           |
-| `resident` | `string[]` | `—`     | —           |
+| Field      | Type                   | Default | Description |
+| ---------- | ---------------------- | ------- | ----------- |
+| `always`   | `string[]`             | `—`     | —           |
+| `resident` | `string[]`             | `—`     | —           |
+| `outputs?` | `RuleDocumentTarget[]` | `—`     | —           |
+| `skills?`  | `RuleSkillSource[]`    | `—`     | —           |
 
 #### `CliI18nConfig`
 
