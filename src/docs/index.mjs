@@ -744,7 +744,14 @@ const validateRulesOutputs = (outputs, issues) => {
   }
 };
 
-const RULE_CONFIG_KEYS = new Set(['always', 'outputs', 'sources']);
+const validateRulesLimit = (limit, issues) => {
+  if (limit === undefined) return;
+  if (!Number.isInteger(limit) || limit <= 0) {
+    issues.push('rules.limit 必须是正整数（字节）');
+  }
+};
+
+const RULE_CONFIG_KEYS = new Set(['always', 'outputs', 'sources', 'limit']);
 
 const validateRules = (rules, issues) => {
   if (!rules || typeof rules !== 'object' || Array.isArray(rules)) {
@@ -754,6 +761,7 @@ const validateRules = (rules, issues) => {
   for (const key of Object.keys(rules)) {
     if (!RULE_CONFIG_KEYS.has(key)) issues.push(`rules.${key} 不支持`);
   }
+  validateRulesLimit(rules.limit, issues);
   validateSources(rules.sources, issues);
   validateRulesOutputs(rules.outputs, issues);
 };

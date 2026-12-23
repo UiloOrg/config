@@ -791,11 +791,12 @@ Document source configuration.
 
 Rules config: required-reading selectors, output targets and document sources.
 
-| Field      | Type                   | Default | Description                                                 |
-| ---------- | ---------------------- | ------- | ----------------------------------------------------------- |
-| `always`   | `string[]`             | `—`     | Required-reading selectors: document ID or repository path. |
-| `outputs?` | `RuleDocumentTarget[]` | `—`     | Rule documents to build; defaults to `['AGENTS.md']`.       |
-| `sources?` | `RuleSource[]`         | `—`     | Document sources; built-in defaults when omitted.           |
+| Field      | Type                   | Default | Description                                                                                                                        |
+| ---------- | ---------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `always`   | `string[]`             | `—`     | Required-reading selectors: document ID or repository path.                                                                        |
+| `limit?`   | `number`               | `—`     | Rule document body budget in UTF-8 bytes; defaults to 16384; covers the build note, required-reading gate, and inline bodies only. |
+| `outputs?` | `RuleDocumentTarget[]` | `—`     | Rule documents to build; defaults to `['AGENTS.md']`.                                                                              |
+| `sources?` | `RuleSource[]`         | `—`     | Document sources; built-in defaults when omitted.                                                                                  |
 
 #### `ArrayOp`
 
@@ -1158,11 +1159,12 @@ string | Record<string, string>;
 
 Compatible rules config shape.
 
-| Field      | Type                   | Default | Description                                                 |
-| ---------- | ---------------------- | ------- | ----------------------------------------------------------- |
-| `always`   | `string[]`             | `—`     | Required-reading selectors: document ID or repository path. |
-| `outputs?` | `RuleDocumentTarget[]` | `—`     | Rule documents to build; defaults to `['AGENTS.md']`.       |
-| `sources?` | `RuleSource[]`         | `—`     | Document sources; built-in defaults when omitted.           |
+| Field      | Type                   | Default | Description                                                                                                                        |
+| ---------- | ---------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `always`   | `string[]`             | `—`     | Required-reading selectors: document ID or repository path.                                                                        |
+| `limit?`   | `number`               | `—`     | Rule document body budget in UTF-8 bytes; defaults to 16384; covers the build note, required-reading gate, and inline bodies only. |
+| `outputs?` | `RuleDocumentTarget[]` | `—`     | Rule documents to build; defaults to `['AGENTS.md']`.                                                                              |
+| `sources?` | `RuleSource[]`         | `—`     | Document sources; built-in defaults when omitted.                                                                                  |
 
 #### `CliI18nConfig`
 

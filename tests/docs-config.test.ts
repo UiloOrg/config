@@ -673,6 +673,15 @@ test('validateUiloConfig validates rules.sources configuration', () => {
   });
   assert.ok(notArray.some((issue) => issue.includes('rules.sources 必须是数组')));
 
+  assert.deepEqual(validateUiloConfig({ rules: { always: [], limit: 24576 } }), []);
+  for (const limit of [0, -1, 1.5, '16384', null, true]) {
+    const issues = validateUiloConfig({ rules: { always: [], limit } });
+    assert.ok(
+      issues.some((issue) => issue.includes('rules.limit 必须是正整数（字节）')),
+      `expected invalid limit: ${String(limit)}`,
+    );
+  }
+
   const unsupported = validateUiloConfig({
     rules: { always: [], resident: ['security/安全基线'], skills: [] },
   });
