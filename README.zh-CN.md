@@ -82,9 +82,9 @@ export default { rules: component };
 
 `rules` 段支持 `always`（文档 ID 或路径）、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `sources` 文档源；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
 
-`sources` 是通用文档源配置：每项 `{ name, desc?, glob, exclude?, inline? }`，不区分规则 / Skill；`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，其余按 `name` 分组进入按需索引。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）。省略 `sources` 使用内置默认源（项目说明、公共规则、项目规则、本地说明、本地规则）。
+`sources` 是通用文档源配置：每项 `{ name, desc?, glob, exclude?, inline?, custom?, optional? }`，不区分规则 / Skill；`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，其余按 `name` 分组进入按需索引。`custom` 为布尔值或 `{ target?: string }`（默认 target `公共规则`），标记项目定制层，文件与目标规则同 ID 且 `description` 为 `项目差异：` + 目标描述；与 `inline` 互斥。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）。省略 `sources` 使用内置默认源（项目说明、公共规则、项目定制、私有规则、项目规则、项目规则定制、本地说明、本地规则）。
 
-内置默认源（省略 `sources` 时生效）为：项目说明（`AGENTS.project.md` inline）、公共规则（`docs/agents/**/*.md`）、项目规则（`docs/agents.project/**/*.md`）、本地说明（`AGENTS.local.md` inline）、本地规则（`docs/agents.local/**/*.md`）。`@uilo/config/rules` 以 `defaultRules`（普通项目）与 `defaultRulesRepo`（规则源仓库）导出默认配置，修改默认值应使用 `composeConfig(defaultRules, ...)` 搭配 `ops`（`append` / `removeBy` / `map` 等）或 `customize`；不基于默认值直接写 `sources` 时才完整替换默认源。
+内置默认源（省略 `sources` 时生效）为：项目说明（`AGENTS.project.md` inline）、公共规则（`docs/agents/**/*.md`）、项目定制（`docs/agents.custom/**/*.md`，`custom: true`，排除 `private/`）、私有规则（`docs/agents.custom/private/**/*.md`）、项目规则（`docs/agents.project/**/*.md`）、项目规则定制（`docs/agents.project.custom/**/*.md`，`custom: { target: '项目规则' }`）、本地说明（`AGENTS.local.md` inline）、本地规则（`docs/agents.local/**/*.md`）。`@uilo/config/rules` 以 `defaultRules`（普通项目）与 `defaultRulesRepo`（规则源仓库）导出默认配置，修改默认值应使用 `composeConfig(defaultRules, ...)` 搭配 `ops`（`append` / `removeBy` / `map` 等）或 `customize`；不基于默认值直接写 `sources` 时才完整替换默认源。
 
 ```ts
 import { composeConfig, ops, append, removeBy } from '@uilo/config';
@@ -786,7 +786,8 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 | `desc?`     | `string`              | `—`    | 可选使用说明。                                                                  |
 | `glob`      | `string \| string[]`  | `—`    | 仓库内相对或绝对 glob。                                                         |
 | `exclude?`  | `string \| string[]`  | `—`    | 排除 glob。                                                                     |
-| `inline?`   | `boolean \| string[]` | `—`    | 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。 |
+| `inline?`   | `boolean \| string[]`            | `—`     | 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。                                                                                     |
+| `custom?`   | `boolean \| { target?: string }` | `—`     | 项目定制层：`true` 默认对应 `公共规则`；对象可指定非 custom、非 inline 的 source 名；与 `inline` 互斥。                                                             |
 | `optional?` | `boolean`             | `—`    | 是否允许缺失。                                                                  |
 
 #### `RulesConfig`

@@ -587,10 +587,24 @@ test('composeConfig customizes defaultRules without mutating the base', () => {
   });
   assert.deepEqual(
     custom.sources.map((source) => source.name),
-    ['项目说明', '公共规则', '项目规则', '本地说明', '项目 Skill'],
+    [
+      '项目说明',
+      '公共规则',
+      '项目定制',
+      '私有规则',
+      '项目规则',
+      '项目规则定制',
+      '本地说明',
+      '项目 Skill',
+    ],
   );
   assert.equal(custom.sources[1].desc, '按 description 判断后读取全文。');
   assert.ok(custom.sources[1].exclude?.includes('docs/agents/draft/**'));
+  assert.equal(defaultRules.sources[2].name, '项目定制');
+  assert.equal(defaultRules.sources[2].custom, true);
+  assert.ok(defaultRules.sources[2].exclude?.includes('docs/agents.custom/private/**'));
+  assert.equal(defaultRules.sources[3].name, '私有规则');
+  assert.equal(defaultRules.sources[5].name, '项目规则定制');
   assert.deepEqual(validateUiloConfig({ rules: custom }), []);
   assert.equal(
     defaultRules.sources.some((source) => source.name === '项目 Skill'),
@@ -614,6 +628,16 @@ test('validateUiloConfig validates rules.sources configuration', () => {
             inline: false,
           },
           { name: '项目说明', glob: 'AGENTS.project.md', inline: true },
+          {
+            name: '项目定制',
+            custom: true,
+            glob: 'docs/agents.custom/**/*.md',
+          },
+          {
+            name: '项目规则定制',
+            custom: { target: '项目规则' },
+            glob: 'docs/agents.project.custom/**/*.md',
+          },
           {
             name: '部分内联',
             glob: 'docs/agents/*/*.md',
@@ -639,6 +663,10 @@ test('validateUiloConfig validates rules.sources configuration', () => {
         { name: 'y', glob: 'skills/*', inline: 'yes' },
         { name: 'z', glob: 'skills/*', inline: [] },
         { name: 'w', glob: 'skills/*', inline: ['../outside'] },
+        { name: 'bad-custom', glob: 'skills/*', custom: 'yes' },
+        { name: 'bad-target', glob: 'skills/*', custom: { target: ' ' } },
+        { name: 'bad-key', glob: 'skills/*', custom: { target: '公共规则', extra: true } },
+        { name: 'conflict', glob: 'skills/*', custom: true, inline: true },
       ],
     },
   });
@@ -667,6 +695,10 @@ test('validateUiloConfig validates rules.sources configuration', () => {
       issue.includes('rules.sources[1].exclude 必须是仓库内相对或绝对 glob 路径'),
     ),
   );
+  assert.ok(invalid.some((issue) => issue.includes('rules.sources[7].custom 必须是布尔值')));
+  assert.ok(invalid.some((issue) => issue.includes('rules.sources[8].custom.target 必须是非空字符串')));
+  assert.ok(invalid.some((issue) => issue.includes('rules.sources[9].custom.extra 不是支持的字段')));
+  assert.ok(invalid.some((issue) => issue.includes('rules.sources[10].custom 不能与 inline')));
 
   const notArray = validateUiloConfig({
     rules: { always: [], sources: { name: 'x', glob: 'skills/*' } },

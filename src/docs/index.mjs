@@ -695,9 +695,32 @@ const validateInlineField = (value, label, issues) => {
   }
 };
 
+const validateCustomField = (value, label, issues, inline) => {
+  if (value === undefined) return;
+  const hasInline = inline !== undefined && inline !== false;
+  if (hasInline) {
+    issues.push(`${label} 不能与 inline 同时使用`);
+    return;
+  }
+  if (typeof value === 'boolean') return;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    issues.push(`${label} 必须是布尔值或 { target?: string } 对象`);
+    return;
+  }
+  for (const key of Object.keys(value)) {
+    if (key !== 'target') issues.push(`${label}.${key} 不是支持的字段（仅支持 target）`);
+  }
+  if (
+    value.target !== undefined &&
+    (typeof value.target !== 'string' || !value.target.trim())
+  ) {
+    issues.push(`${label}.target 必须是非空字符串`);
+  }
+};
+
 const validateSourceItem = (item, prefix, issues) => {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
-    issues.push(`${prefix} 必须是 { name, desc?, glob, exclude?, inline? } 对象`);
+    issues.push(`${prefix} 必须是 { name, desc?, glob, exclude?, inline?, custom? } 对象`);
     return null;
   }
   const name = typeof item.name === 'string' ? item.name.trim() : '';
@@ -708,6 +731,7 @@ const validateSourceItem = (item, prefix, issues) => {
   validateRulePatternField(item.glob, `${prefix}.glob`, issues, { required: true });
   validateRulePatternField(item.exclude, `${prefix}.exclude`, issues, { required: false });
   validateInlineField(item.inline, `${prefix}.inline`, issues);
+  validateCustomField(item.custom, `${prefix}.custom`, issues, item.inline);
   if (item.optional !== undefined && typeof item.optional !== 'boolean') {
     issues.push(`${prefix}.optional 必须是布尔值`);
   }
