@@ -13,6 +13,8 @@ export interface RuleSource {
   exclude?: string | string[];
   /** 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。 @en Inline matched files: `true` inlines all; `string[]` selects by glob, path or document ID. */
   inline?: boolean | string[];
+  /** 项目定制层：`true` 默认对应 `公共规则`，对象可指定非 custom、非 inline 的 source `name`（`target`）；与 `inline` 互斥。 @en Project customization layer: `true` targets `公共规则`; an object may target another non-custom, non-inline source `name`; mutually exclusive with `inline`. */
+  custom?: boolean | { target?: string };
   /** 是否允许缺失（默认源内置使用 true；显式源默认 false 且未匹配报错）。 @en Whether the source may match nothing (built-in defaults use true; explicit sources default false and fail when unmatched). */
   optional?: boolean;
 }
@@ -21,7 +23,7 @@ export interface RuleSource {
 export interface RulesConfig {
   /** 必读选择器：文档 ID 或仓库内路径。 @en Required-reading selectors: document ID or repository path. */
   always: string[];
-  /** 规则文档正文预算（UTF-8 字节），省略默认 16384；只统计生成说明、必读门禁与 inline 正文。 @en Rule document body budget in UTF-8 bytes; defaults to 16384; covers the build note, required-reading gate, and inline bodies only. */
+  /** 规则文档正文预算（UTF-8 字节），省略默认 16384；只统计生成说明、必读门禁与 inline 正文；按需索引不计入但仍随入口占上下文。 @en Rule document body budget in UTF-8 bytes; defaults to 16384; covers the build note, required-reading gate, and inline bodies only; the on-demand index is excluded but still consumes context with the entry. */
   limit?: number;
   /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 @en Rule documents to build; defaults to `['AGENTS.md']`. */
   outputs?: RuleDocumentTarget[];
