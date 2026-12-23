@@ -101,7 +101,7 @@
   "prettier": "./src/lint/prettier.config.mjs",
   "repository": {
     "type": "git",
-    "url": "https://github.com/UiloOrg/cli-config.git"
+    "url": "https://github.com/UiloOrg/config.git"
   },
   "publishConfig": {
     "access": "restricted"

@@ -18,6 +18,8 @@ import {
   mergeDocsNav,
   readDocsNav,
 } from '../src/docs-site/index.mjs';
+import { append, composeConfig, map, ops, removeBy } from '../src/compose/index.mjs';
+import { defaultRules, defaultRulesRepo } from '../src/rules/config.mjs';
 
 const roots: string[] = [];
 
@@ -40,7 +42,7 @@ test('loads uilo.config.mjs and keeps docs configuration', async () => {
   await writeFile(
     join(root, 'uilo.config.mjs'),
     `export default {
-      rules: { always: ['core/规则体系'], resident: [] },
+      rules: { always: ['core/规则体系'] },
       docs: {
         package: { kind: 'component', name: 'UDemo', siteId: 'kit', sitePath: 'components/demo' },
       },
@@ -51,43 +53,21 @@ test('loads uilo.config.mjs and keeps docs configuration', async () => {
   const loaded = loadUiloConfig(root);
 
   assert.equal(loaded.error, null);
-  assert.equal(loaded.legacy, false);
   assert.equal(loaded.config.docs?.package?.kind, 'component');
   assert.equal(loaded.config.rules?.always[0], 'core/规则体系');
 });
 
-test('falls back to rules.config and reports deprecation', async () => {
+test('ignores legacy rules.config files', async () => {
   const root = await tempRoot();
   await writeFile(
     join(root, 'rules.config.mjs'),
-    "export default { always: ['frontend/组件规范'], resident: [] };\n",
+    "export default { always: ['frontend/组件规范'] };\n",
   );
 
   const loaded = loadUiloConfig(root);
 
-  assert.equal(loaded.legacy, true);
-  assert.deepEqual(loaded.config.rules, {
-    always: ['frontend/组件规范'],
-    resident: [],
-  });
-  assert.ok(loaded.warnings.some((item) => item.includes('rules.config')));
-});
-
-test('uilo.config takes precedence over legacy rules.config', async () => {
-  const root = await tempRoot();
-  await writeFile(
-    join(root, 'rules.config.mjs'),
-    "export default { always: ['old'], resident: [] };\n",
-  );
-  await writeFile(
-    join(root, 'uilo.config.mjs'),
-    "export default { rules: { always: ['new'], resident: [] } };\n",
-  );
-
-  const loaded = loadUiloConfig(root);
-
-  assert.equal(loaded.legacy, false);
-  assert.deepEqual(loaded.config.rules?.always, ['new']);
+  assert.equal(loaded.config.rules, undefined);
+  assert.equal(loaded.error, null);
 });
 
 test('invalid config file returns an error instead of throwing', async () => {
@@ -569,30 +549,80 @@ test('validateUiloConfig validates site overview and themePage', () => {
 test('validateUiloConfig validates rules outputs targets', () => {
   assert.deepEqual(
     validateUiloConfig({
-      rules: { always: [], resident: [], outputs: ['AGENTS.md', 'CLAUDE.md'] },
+      rules: { always: [], outputs: ['AGENTS.md', 'CLAUDE.md'] },
     }),
     [],
   );
   const issues = validateUiloConfig({
-    rules: { always: [], resident: [], outputs: ['OTHER.md'] },
+    rules: { always: [], outputs: ['OTHER.md'] },
   });
   assert.ok(issues.some((issue) => issue.includes('rules.outputs 只支持')));
 
   const duplicate = validateUiloConfig({
-    rules: { always: [], resident: [], outputs: ['CLAUDE.md', 'CLAUDE.md'] },
+    rules: { always: [], outputs: ['CLAUDE.md', 'CLAUDE.md'] },
   });
   assert.ok(duplicate.some((issue) => issue.includes('rules.outputs 不能重复')));
 });
 
-test('validateUiloConfig validates rules.skills glob groups', () => {
+test('composeConfig customizes defaultRules without mutating the base', () => {
+  const custom = composeConfig(defaultRules, {
+    always: ['core/规则体系'],
+    sources: ops(
+      removeBy('name', '本地规则'),
+      map((source: (typeof defaultRules.sources)[number]) =>
+        source.name === '公共规则'
+          ? {
+              ...source,
+              desc: '按 description 判断后读取全文。',
+              exclude: [...(source.exclude ?? []), 'docs/agents/draft/**'],
+            }
+          : source,
+      ),
+      append({
+        name: '项目 Skill',
+        desc: '读取基准目录下 `<id>/SKILL.md`。',
+        glob: 'skills/*/SKILL.md',
+      }),
+    ),
+  });
+  assert.deepEqual(
+    custom.sources.map((source) => source.name),
+    ['项目说明', '公共规则', '项目规则', '本地说明', '项目 Skill'],
+  );
+  assert.equal(custom.sources[1].desc, '按 description 判断后读取全文。');
+  assert.ok(custom.sources[1].exclude?.includes('docs/agents/draft/**'));
+  assert.deepEqual(validateUiloConfig({ rules: custom }), []);
+  assert.equal(
+    defaultRules.sources.some((source) => source.name === '项目 Skill'),
+    false,
+  );
+  assert.equal(defaultRulesRepo.sources[0].glob, '**/*.md');
+});
+
+test('validateUiloConfig validates rules.sources configuration', () => {
   assert.deepEqual(
     validateUiloConfig({
       rules: {
         always: [],
-        resident: [],
-        skills: [
-          { name: '项目 Skill', glob: 'skills/*', exclude: ['skills/archive/**'] },
-          'packages/kit/skills/*',
+        sources: [
+          { name: '公共规则', glob: 'docs/agents/*/*.md' },
+          {
+            name: '项目 Skill',
+            desc: '读取 `<id>/SKILL.md`。',
+            glob: ['/abs/project/skills/*/SKILL.md'],
+            exclude: ['skills/archive/**'],
+            inline: false,
+          },
+          { name: '项目说明', glob: 'AGENTS.project.md', inline: true },
+          {
+            name: '部分内联',
+            glob: 'docs/agents/*/*.md',
+            inline: [
+              'security/安全基线',
+              'docs/agents/core/规则体系.md',
+              'docs/agents/testing/*.md',
+            ],
+          },
         ],
       },
     }),
@@ -601,23 +631,51 @@ test('validateUiloConfig validates rules.skills glob groups', () => {
   const invalid = validateUiloConfig({
     rules: {
       always: [],
-      resident: [],
-      skills: [
+      sources: [
         { name: 'bad', glob: '/abs/skills/*' },
         { name: 'bad', glob: 'skills/*', exclude: ['../outside/**'] },
+        { name: '', glob: [] },
+        { name: 'x', glob: 'skills/*', desc: ' ' },
+        { name: 'y', glob: 'skills/*', inline: 'yes' },
+        { name: 'z', glob: 'skills/*', inline: [] },
+        { name: 'w', glob: 'skills/*', inline: ['../outside'] },
       ],
     },
   });
+  assert.ok(invalid.some((issue) => issue.includes('rules.sources 分组名重复')));
   assert.ok(
-    invalid.some((issue) => issue.includes('rules.skills[0].glob 必须是仓库内相对 glob 路径')),
+    invalid.some((issue) => issue.includes('rules.sources[2].glob 必须是非空字符串或字符串数组')),
+  );
+  assert.ok(invalid.some((issue) => issue.includes('rules.sources[3].desc 必须是非空字符串')));
+  assert.ok(
+    invalid.some((issue) =>
+      issue.includes('rules.sources[4].inline 必须是布尔值或非空选择器字符串数组'),
+    ),
   );
   assert.ok(
-    invalid.some((issue) => issue.includes('rules.skills[1].exclude 必须是仓库内相对 glob 路径')),
+    invalid.some((issue) =>
+      issue.includes('rules.sources[5].inline 必须是布尔值或非空选择器字符串数组'),
+    ),
   );
-  assert.ok(invalid.some((issue) => issue.includes('rules.skills 分组名重复')));
+  assert.ok(
+    invalid.some((issue) =>
+      issue.includes('rules.sources[6].inline 必须是布尔值或非空选择器字符串数组'),
+    ),
+  );
+  assert.ok(
+    invalid.some((issue) =>
+      issue.includes('rules.sources[1].exclude 必须是仓库内相对或绝对 glob 路径'),
+    ),
+  );
 
   const notArray = validateUiloConfig({
-    rules: { always: [], resident: [], skills: 'skills/*' },
+    rules: { always: [], sources: { name: 'x', glob: 'skills/*' } },
   });
-  assert.ok(notArray.some((issue) => issue.includes('rules.skills 必须是数组')));
+  assert.ok(notArray.some((issue) => issue.includes('rules.sources 必须是数组')));
+
+  const unsupported = validateUiloConfig({
+    rules: { always: [], resident: ['security/安全基线'], skills: [] },
+  });
+  assert.ok(unsupported.some((issue) => issue.includes('rules.resident 不支持')));
+  assert.ok(unsupported.some((issue) => issue.includes('rules.skills 不支持')));
 });

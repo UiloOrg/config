@@ -63,19 +63,43 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
-The `rules` section supports `always`, `resident`, `outputs` (`AGENTS.md` / `CLAUDE.md`, defaulting to `['AGENTS.md']`) and optional `skills` groups; rule documents are built by `uilo-rules build` from `@uilo/cli-rules`.
+The `rules` section supports `always` (document ID or path), `outputs` (`AGENTS.md` / `CLAUDE.md`, defaulting to `['AGENTS.md']`) and optional `sources`; rule documents are built by `uilo-rules build` from `@uilo/cli-rules`.
 
-`skills` is an optional add-on: each item is `{ name, glob, exclude? }` or a shorthand glob string; each glob is an independent group that only generates a Skill index without inlining, copying or distributing skills. `glob` / `exclude` are repository-root-relative patterns (absolute paths, `..` and symlink escapes are rejected).
+`sources` is generic document-source config: each item is `{ name, desc?, glob, exclude?, inline? }` and does not distinguish rules / Skills; `name` groups and optional `desc` overrides the default usage guidance; `inline: true` inlines the whole group, while a string array selects a subset by document ID / repository-relative or absolute `.md` path / glob; inlined documents stay out of the index and the rest join the on-demand index grouped by `name`. `glob` / `exclude` accept repository-relative or repository-contained absolute patterns (`..` and escaping the repository are rejected). Omitting `sources` uses built-in defaults (project note, public rules, project rules, local note, local rules).
+
+Built-in defaults (used when `sources` is omitted): project note (`AGENTS.project.md` inline), public rules (`docs/agents/**/*.md`), project rules (`docs/agents.project/**/*.md`), local note (`AGENTS.local.md` inline) and local rules (`docs/agents.local/**/*.md`). `@uilo/config/rules` exports defaults as `defaultRules` (regular projects) and `defaultRulesRepo` (rule source repository); customize defaults with `composeConfig(defaultRules, ...)` plus `ops` (`append` / `removeBy` / `map`, etc.) or `customize`. Writing `sources` without basing on the defaults fully replaces them.
+
+```ts
+import { composeConfig, ops, append, removeBy } from '@uilo/config';
+import { defaultRules } from '@uilo/config/rules';
+
+rules: composeConfig(defaultRules, {
+  always: ['core/规则体系'],
+  sources: ops(
+    removeBy('name', '本地规则'),
+    append({ name: '项目 Skill', glob: 'skills/*/SKILL.md' }),
+  ),
+});
+```
 
 ```json
 {
   "rules": {
-    "always": [],
-    "resident": [],
+    "always": ["core/规则体系"],
     "outputs": ["AGENTS.md", "CLAUDE.md"],
-    "skills": [
-      { "name": "Project Skills", "glob": "skills/*", "exclude": ["skills/archive/**"] },
-      { "name": "Kit Skills", "glob": "packages/kit/skills/*" }
+    "sources": [
+      { "name": "项目说明", "glob": "AGENTS.project.md", "inline": true },
+      {
+        "name": "公共规则",
+        "glob": "docs/agents/**/*.md",
+        "exclude": ["**/README.md", "**/AGENTS.md"]
+      },
+      {
+        "name": "项目 Skill",
+        "desc": "按 description 判断相关后读取基准目录下 `<id>/SKILL.md` 及资源。",
+        "glob": "skills/*/SKILL.md",
+        "exclude": ["skills/archive/**"]
+      }
     ]
   }
 }
@@ -170,7 +194,7 @@ See the type tables for fields, defaults and full shapes:
 - [`DocsPackageInput`](/packages/config#type-DocsPackageInput) / [`DocsPackageOutput`](/packages/config#type-DocsPackageOutput)
 - [`DocsSiteInput`](/packages/config#type-DocsSiteInput) / [`DocsSiteOutput`](/packages/config#type-DocsSiteOutput)
 
-Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfig`](#definedocssiteconfig), [`docsSites`](#type-DocsSiteDefinition), [`siteUrl`](#siteurl), [`docsMarkdownConfig`](#docsmarkdownconfig), [`docsLocaleThemeConfig`](#docslocalethemeconfig) and navigation; the [`@uilo/cli-docs`](/packages/cli-docs) package provides the docs generator CLI.
+Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfig`](#definedocssiteconfig), [`docsSites`](#type-DocsSiteDefinition), [`siteUrl`](#siteurl), [`docsMarkdownConfig`](#docsmarkdownconfig), [`docsLocaleThemeConfig`](#docslocalethemeconfig) and navigation; the [`@uilo/cli-docs`](/cli/cli-docs) package provides the docs generator CLI.
 
 ## Commands
 

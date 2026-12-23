@@ -1,9 +1,30 @@
-/** 规则域配置：始终加载与常驻规则项。 */
+/** 规则文档输出目标。 @en Supported rule document output targets. */
+export type RuleDocumentTarget = 'AGENTS.md' | 'CLAUDE.md';
+
+/** 文档源配置。 @en Document source configuration. */
+export interface RuleSource {
+  /** 分组名，全局唯一。 @en Unique group name. */
+  name: string;
+  /** 可选使用说明。 @en Optional usage guidance. */
+  desc?: string;
+  /** 仓库内相对或绝对 glob。 @en Repository-relative or absolute glob. */
+  glob: string | string[];
+  /** 排除 glob。 @en Exclusion globs. */
+  exclude?: string | string[];
+  /** 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。 @en Inline matched files: `true` inlines all; `string[]` selects by glob, path or document ID. */
+  inline?: boolean | string[];
+  /** 是否允许缺失。 @en Whether the source may match nothing. */
+  optional?: boolean;
+}
+
+/** 规则域配置：必读选择器、输出目标与文档源。 @en Rules config: required-reading selectors, output targets and document sources. */
 export interface RulesConfig {
-  /** 始终加载的规则项。 */
+  /** 必读选择器：文档 ID 或仓库内路径。 @en Required-reading selectors: document ID or repository path. */
   always: string[];
-  /** 常驻规则项。 */
-  resident: string[];
+  /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 @en Rule documents to build; defaults to `['AGENTS.md']`. */
+  outputs?: RuleDocumentTarget[];
+  /** 文档源；省略时使用内置默认源。 @en Document sources; built-in defaults when omitted. */
+  sources?: RuleSource[];
 }
 
 /** 单个数组操作指令。 */

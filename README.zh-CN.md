@@ -7,7 +7,7 @@
 **何时使用**：新增或调整 Uilo 项目的工具链与共享配置时使用。
 
 - 分类：工程配置
-- 起始版本：0.2.20
+- 起始版本：0.2.21
 - 仓库：[UiloOrg/config](https://github.com/UiloOrg/config)
 - 文档：[uiloorg.github.io/cli/zh-CN/packages/config](https://uiloorg.github.io/cli/zh-CN/packages/config)
 
@@ -80,19 +80,43 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
-`rules` 段支持 `always`、`resident`、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `skills` 分组；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
+`rules` 段支持 `always`（文档 ID 或路径）、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `sources` 文档源；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
 
-`skills` 是可选附加扩展：每项为 `{ name, glob, exclude? }` 或 glob 字符串简写，一个 glob 独立分组，只生成 Skill 索引而不内联、复制或分发 Skill。`glob` / `exclude` 为仓库根相对模式（禁止绝对路径、`..` 与软链逃逸）。
+`sources` 是通用文档源配置：每项 `{ name, desc?, glob, exclude?, inline? }`，不区分规则 / Skill；`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，其余按 `name` 分组进入按需索引。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）。省略 `sources` 使用内置默认源（项目说明、公共规则、项目规则、本地说明、本地规则）。
+
+内置默认源（省略 `sources` 时生效）为：项目说明（`AGENTS.project.md` inline）、公共规则（`docs/agents/**/*.md`）、项目规则（`docs/agents.project/**/*.md`）、本地说明（`AGENTS.local.md` inline）、本地规则（`docs/agents.local/**/*.md`）。`@uilo/config/rules` 以 `defaultRules`（普通项目）与 `defaultRulesRepo`（规则源仓库）导出默认配置，修改默认值应使用 `composeConfig(defaultRules, ...)` 搭配 `ops`（`append` / `removeBy` / `map` 等）或 `customize`；不基于默认值直接写 `sources` 时才完整替换默认源。
+
+```ts
+import { composeConfig, ops, append, removeBy } from '@uilo/config';
+import { defaultRules } from '@uilo/config/rules';
+
+rules: composeConfig(defaultRules, {
+  always: ['core/规则体系'],
+  sources: ops(
+    removeBy('name', '本地规则'),
+    append({ name: '项目 Skill', glob: 'skills/*/SKILL.md' }),
+  ),
+});
+```
 
 ```json
 {
   "rules": {
-    "always": [],
-    "resident": [],
+    "always": ["core/规则体系"],
     "outputs": ["AGENTS.md", "CLAUDE.md"],
-    "skills": [
-      { "name": "项目 Skill", "glob": "skills/*", "exclude": ["skills/archive/**"] },
-      { "name": "Kit Skill", "glob": "packages/kit/skills/*" }
+    "sources": [
+      { "name": "项目说明", "glob": "AGENTS.project.md", "inline": true },
+      {
+        "name": "公共规则",
+        "glob": "docs/agents/**/*.md",
+        "exclude": ["**/README.md", "**/AGENTS.md"]
+      },
+      {
+        "name": "项目 Skill",
+        "desc": "按 description 判断相关后读取基准目录下 `<id>/SKILL.md` 及资源。",
+        "glob": "skills/*/SKILL.md",
+        "exclude": ["skills/archive/**"]
+      }
     ]
   }
 }
@@ -187,7 +211,7 @@ export default defineUiloConfig({
 - [`DocsPackageInput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsPackageInput) / [`DocsPackageOutput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsPackageOutput)
 - [`DocsSiteInput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsSiteInput) / [`DocsSiteOutput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsSiteOutput)
 
-文档站构建使用 `@uilo/config/docs-site` 的 [`defineDocsSiteConfig`](#definedocssiteconfig)、[`docsSites`](#type-DocsSiteDefinition)、[`siteUrl`](#siteurl)、[`docsMarkdownConfig`](#docsmarkdownconfig)、[`docsLocaleThemeConfig`](#docslocalethemeconfig) 等；文档生成 CLI 由 [`@uilo/cli-docs`](https://uiloorg.github.io/cli/zh-CN/packages/cli-docs) 提供。
+文档站构建使用 `@uilo/config/docs-site` 的 [`defineDocsSiteConfig`](#definedocssiteconfig)、[`docsSites`](#type-DocsSiteDefinition)、[`siteUrl`](#siteurl)、[`docsMarkdownConfig`](#docsmarkdownconfig)、[`docsLocaleThemeConfig`](#docslocalethemeconfig) 等；文档生成 CLI 由 [`@uilo/cli-docs`](https://uiloorg.github.io/cli/zh-CN/cli/cli-docs) 提供。
 
 ## 命令
 
@@ -736,6 +760,8 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 | `platform`         | `RulesConfig`                                   | —   | 平台能力域规则集。                                                                                            |
 | `aggregator`       | `RulesConfig`                                   | —   | 聚合仓域规则集。                                                                                              |
 | `domains`          | `Record<string, RulesConfig>`                   | —   | 所有域规则集的映射。                                                                                          |
+| `defaultRules`     | `RulesConfig`                                   | —   | 普通项目内置默认规则配置（可用于 composeConfig 基线）。                                                       |
+| `defaultRulesRepo` | `RulesConfig`                                   | —   | 规则源仓库内置默认规则配置（可用于 composeConfig 基线）。                                                     |
 | `base`             | `object`                                        | —   | —                                                                                                             |
 | `frontend`         | `object`                                        | —   | —                                                                                                             |
 | `pureDisplay`      | `object`                                        | —   | 展示组件纯净性规则段。UI 组件包通过 `@uilo/config/lint/eslint/ui` （base + 本段）接入，避免各包重复维护规则。 |
@@ -750,34 +776,28 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 'AGENTS.md' | 'CLAUDE.md';
 ```
 
-#### `RuleSkillGroup`
+#### `RuleSource`
 
-规则 Skill 分组配置。
+文档源配置。
 
-| 字段       | 类型                 | 默认值 | 说明                  |
-| ---------- | -------------------- | ------ | --------------------- |
-| `name`     | `string`             | `—`    | 分组名。              |
-| `glob`     | `string`             | `—`    | 仓库根相对正向 glob。 |
-| `exclude?` | `string \| string[]` | `—`    | 仓库根相对排除 glob。 |
-
-#### `RuleSkillSource`
-
-Skill 配置项：分组对象或 glob 字符串简写。
-
-```ts
-RuleSkillGroup | string;
-```
+| 字段        | 类型                  | 默认值 | 说明                                                                            |
+| ----------- | --------------------- | ------ | ------------------------------------------------------------------------------- |
+| `name`      | `string`              | `—`    | 分组名，全局唯一。                                                              |
+| `desc?`     | `string`              | `—`    | 可选使用说明。                                                                  |
+| `glob`      | `string \| string[]`  | `—`    | 仓库内相对或绝对 glob。                                                         |
+| `exclude?`  | `string \| string[]`  | `—`    | 排除 glob。                                                                     |
+| `inline?`   | `boolean \| string[]` | `—`    | 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。 |
+| `optional?` | `boolean`             | `—`    | 是否允许缺失。                                                                  |
 
 #### `RulesConfig`
 
-规则域配置：始终加载、常驻规则项、输出目标与可选 Skill 分组。
+规则域配置：必读选择器、输出目标与文档源。
 
 | 字段       | 类型                   | 默认值 | 说明                                                     |
 | ---------- | ---------------------- | ------ | -------------------------------------------------------- |
-| `always`   | `string[]`             | `—`    | 始终加载的规则项。                                       |
-| `resident` | `string[]`             | `—`    | 常驻规则项。                                             |
+| `always`   | `string[]`             | `—`    | 必读选择器：文档 ID 或仓库内路径。                       |
 | `outputs?` | `RuleDocumentTarget[]` | `—`    | 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 |
-| `skills?`  | `RuleSkillSource[]`    | `—`    | 可选的 Skill glob 分组；仅生成 Skill 索引。              |
+| `sources?` | `RuleSource[]`         | `—`    | 文档源；省略时使用内置默认源。                           |
 
 #### `ArrayOp`
 
@@ -1054,24 +1074,26 @@ README 顶部横幅图片配置。
 
 单个包的文档配置。
 
-| 字段             | 类型                         | 默认值 | 说明                                                    |
-| ---------------- | ---------------------------- | ------ | ------------------------------------------------------- |
-| `title?`         | `LocalizedText`              | `—`    | 国际化展示名称。                                        |
-| `summary?`       | `LocalizedText`              | `—`    | 功能简述。                                              |
-| `whenToUse?`     | `LocalizedText`              | `—`    | 何时使用。                                              |
-| `kind`           | `DocKind`                    | `—`    | 文档类型。                                              |
-| `name?`          | `string`                     | `—`    | 展示名称，默认取 package.json 的 name。                 |
-| `slug?`          | `string`                     | `—`    | URL slug，默认取包名去掉作用域前缀。                    |
-| `siteId?`        | `Exclude<DocSiteId, 'root'>` | `—`    | 归属站点，用于生成 README 中的文档链接。                |
-| `sitePath?`      | `string`                     | `—`    | 站点内路径；配置后覆盖默认 `components/<slug>` 等推导。 |
-| `category?`      | `LocalizedText`              | `—`    | 分类标签（本地化），用于分组与导航。                    |
-| `since?`         | `string`                     | `—`    | 起始版本号。                                            |
-| `input?`         | `DocsPackageInput`           | `—`    | 文档输入：按角色拆分的配置。                            |
-| `output?`        | `DocsPackageOutput`          | `—`    | README 输出：按角色拆分的配置。                         |
-| `examplesOrder?` | `string[]`                   | `—`    | 示例排序列表，按 key 显式排列。                         |
-| `flushExamples?` | `boolean`                    | `—`    | 是否将生成的示例代码块标记为 flush。                    |
-| `readmeBanner?`  | `ReadmeBanner \| string`     | `—`    | README 顶部横幅图片配置，可传图片路径字符串或对象。     |
-| `commands?`      | `CliCommandDoc[]`            | `—`    | 静态声明的 CLI 命令文档（无需解析源码时使用）。         |
+| 字段             | 类型                         | 默认值 | 说明                                                                   |
+| ---------------- | ---------------------------- | ------ | ---------------------------------------------------------------------- |
+| `title?`         | `LocalizedText`              | `—`    | 国际化展示名称。                                                       |
+| `summary?`       | `LocalizedText`              | `—`    | 功能简述。                                                             |
+| `whenToUse?`     | `LocalizedText`              | `—`    | 何时使用。                                                             |
+| `kind`           | `DocKind`                    | `—`    | 文档类型。                                                             |
+| `name?`          | `string`                     | `—`    | 展示名称，默认取 package.json 的 name。                                |
+| `slug?`          | `string`                     | `—`    | URL slug，默认取包名去掉作用域前缀。                                   |
+| `siteId?`        | `Exclude<DocSiteId, 'root'>` | `—`    | 归属站点，用于生成 README 中的文档链接。                               |
+| `sitePath?`      | `string`                     | `—`    | 站点内路径；配置后覆盖默认 `components/<slug>` 等推导。                |
+| `category?`      | `LocalizedText`              | `—`    | 分类标签（本地化），用于分组与导航。                                   |
+| `since?`         | `string`                     | `—`    | 起始版本号。                                                           |
+| `repository?`    | `string`                     | `—`    | 真实仓库链接；省略时取 package.json repository 或 git remote。         |
+| `input?`         | `DocsPackageInput`           | `—`    | 文档输入：按角色拆分的配置。                                           |
+| `output?`        | `DocsPackageOutput`          | `—`    | README 输出：按角色拆分的配置。                                        |
+| `examplesOrder?` | `string[]`                   | `—`    | 示例排序列表，按 key 显式排列。                                        |
+| `flushExamples?` | `boolean`                    | `—`    | 是否将生成的示例代码块标记为 flush。                                   |
+| `readmeBanner?`  | `ReadmeBanner \| string`     | `—`    | README 顶部横幅图片配置，可传图片路径字符串或对象。                    |
+| `readmeApi?`     | `'inline' \| 'collapsible'`  | `—`    | README 中 API 参考展示方式，默认 inline；collapsible 用 details 折叠。 |
+| `commands?`      | `CliCommandDoc[]`            | `—`    | 静态声明的 CLI 命令文档（无需解析源码时使用）。                        |
 
 #### `DocsSiteEntrySource`
 
@@ -1104,6 +1126,8 @@ README 顶部横幅图片配置。
 | `nav?`      | `string` | `—`    | 插件 addNav 收集到的导航栏输出文件，默认 {root}/.vitepress/nav.json。 |
 | `manifest?` | `string` | `—`    | manifest 输出文件，默认 {root}/.uilo-docs/manifest.json。             |
 | `missing?`  | `string` | `—`    | i18n 缺失报告，默认 {root}/i18n-missing.json。                        |
+| `llms?`     | `string` | `—`    | LLM 索引输出文件，默认 {root}/public/llms.txt。                       |
+| `llmsFull?` | `string` | `—`    | LLM 全文输出文件，默认 {root}/public/llms-full.txt。                  |
 
 #### `DocsPluginLike`
 
@@ -1186,34 +1210,35 @@ README 顶部横幅图片配置。
 
 聚合站点配置：输入条目来源、产物路径与站点导航扩展。
 
-| 字段          | 类型                                                                | 默认值 | 说明                                                                        |
-| ------------- | ------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------- |
-| `readmes?`    | `boolean`                                                           | `—`    | 生成文档时同时为各条目写入 README。                                         |
-| `siteId`      | `DocSiteId`                                                         | `—`    | 站点标识。                                                                  |
-| `input?`      | `DocsSiteInput`                                                     | `—`    | 站点输入条目与路径基准。                                                    |
-| `output?`     | `DocsSiteOutput`                                                    | `—`    | 生成内容输出路径。                                                          |
-| `ignore?`     | `PathPattern`                                                       | `—`    | 生成时忽略的路径或 glob（单个或数组）。                                     |
-| `components?` | `'local' \| 'theme'`                                                | `—`    | 文档方法：local 使用本地组件，theme 由 docs-theme 提供。                    |
-| `routes?`     | `Partial<Record<DocKind, string>>`                                  | `—`    | 文档类型到站点路由的映射，默认 components/packages/cli/guide。              |
-| `categories?` | `Record<string, { label: Record<string, string>; order?: number }>` | `—`    | 分类 key 到本地化标签与排序的对象。                                         |
-| `overview?`   | `DocsSiteOverviewConfig`                                            | `—`    | 站点总览页配置。                                                            |
-| `areas?`      | `DocsSiteAreaConfig[]`                                              | `—`    | 一级分区配置列表。                                                          |
-| `themePage?`  | `Record<string, DocsThemePage>`                                     | `—`    | 站点主题页（按语言 key，例如 zh-CN / en-US）。                              |
-| `templates?`  | `{ overview?: string; theme?: string }`                             | `—`    | 站点级模板扩展：overview / theme 覆盖总览页与主题页（由核心生成器消费）。   |
-| `plugins?`    | `DocsPluginLike[]`                                                  | `—`    | 站点插件列表。                                                              |
-| `nav?`        | `Record<string, DocsSiteNavItem[]>`                                 | `—`    | 站点导航扩展，按语言追加到 `docs.site.output.nav`。                         |
-| `sidebar?`    | `Record<string, unknown>`                                           | `—`    | 站点侧栏扩展，递归合并进 `docs.site.output.sidebar`（数组追加、对象合并）。 |
+| 字段           | 类型                                                                | 默认值 | 说明                                                                        |
+| -------------- | ------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------- |
+| `readmes?`     | `boolean`                                                           | `—`    | 生成文档时同时为各条目写入 README。                                         |
+| `siteId`       | `DocSiteId`                                                         | `—`    | 站点标识。                                                                  |
+| `title?`       | `LocalizedText`                                                     | `—`    | 站点标题（本地化）。                                                        |
+| `description?` | `LocalizedText`                                                     | `—`    | 站点描述（本地化）。                                                        |
+| `input?`       | `DocsSiteInput`                                                     | `—`    | 站点输入条目与路径基准。                                                    |
+| `output?`      | `DocsSiteOutput`                                                    | `—`    | 生成内容输出路径。                                                          |
+| `ignore?`      | `PathPattern`                                                       | `—`    | 生成时忽略的路径或 glob（单个或数组）。                                     |
+| `components?`  | `'local' \| 'theme'`                                                | `—`    | 文档方法：local 使用本地组件，theme 由 docs-theme 提供。                    |
+| `routes?`      | `Partial<Record<DocKind, string>>`                                  | `—`    | 文档类型到站点路由的映射，默认 components/packages/cli/guide。              |
+| `categories?`  | `Record<string, { label: Record<string, string>; order?: number }>` | `—`    | 分类 key 到本地化标签与排序的对象。                                         |
+| `overview?`    | `DocsSiteOverviewConfig`                                            | `—`    | 站点总览页配置。                                                            |
+| `areas?`       | `DocsSiteAreaConfig[]`                                              | `—`    | 一级分区配置列表。                                                          |
+| `themePage?`   | `Record<string, DocsThemePage>`                                     | `—`    | 站点主题页（按语言 key，例如 zh-CN / en-US）。                              |
+| `templates?`   | `{ overview?: string; theme?: string }`                             | `—`    | 站点级模板扩展：overview / theme 覆盖总览页与主题页（由核心生成器消费）。   |
+| `plugins?`     | `DocsPluginLike[]`                                                  | `—`    | 站点插件列表。                                                              |
+| `nav?`         | `Record<string, DocsSiteNavItem[]>`                                 | `—`    | 站点导航扩展，按语言追加到 `docs.site.output.nav`。                         |
+| `sidebar?`     | `Record<string, unknown>`                                           | `—`    | 站点侧栏扩展，递归合并进 `docs.site.output.sidebar`（数组追加、对象合并）。 |
 
 #### `RulesConfigLike`
 
 兼容的规则配置结构。
 
-| 字段       | 类型                   | 默认值 | 说明                                                            |
-| ---------- | ---------------------- | ------ | --------------------------------------------------------------- |
-| `always`   | `string[]`             | `—`    | 始终加载的规则项。                                              |
-| `resident` | `string[]`             | `—`    | 常驻规则项。                                                    |
-| `outputs?` | `RuleDocumentTarget[]` | `—`    | 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。        |
-| `skills?`  | `RuleSkillSource[]`    | `—`    | 可选的 Skill glob 分组；仅生成 Skill 索引，不内联或分发 Skill。 |
+| 字段       | 类型                   | 默认值 | 说明                                                     |
+| ---------- | ---------------------- | ------ | -------------------------------------------------------- |
+| `always`   | `string[]`             | `—`    | 必读选择器：文档 ID 或仓库内路径。                       |
+| `outputs?` | `RuleDocumentTarget[]` | `—`    | 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 |
+| `sources?` | `RuleSource[]`         | `—`    | 文档源；省略时使用内置默认源。                           |
 
 #### `CliI18nConfig`
 
@@ -1273,9 +1298,8 @@ CLI 文案语言与目录配置。
 | ---------- | ---------------- | ------ | ------------------------------------- |
 | `config`   | `UiloConfig`     | `—`    | 解析后的配置对象。                    |
 | `file`     | `string \| null` | `—`    | 命中的配置文件路径，未找到时为 null。 |
-| `legacy`   | `boolean`        | `—`    | 是否来自旧版配置来源。                |
 | `error`    | `string \| null` | `—`    | 加载错误信息。                        |
-| `warnings` | `string[]`       | `—`    | 兼容与迁移警告。                      |
+| `warnings` | `string[]`       | `—`    | 配置告警。                            |
 
 #### `TestConfig`
 

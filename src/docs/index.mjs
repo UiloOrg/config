@@ -3,12 +3,6 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const CONFIG_FILES = ['uilo.config.ts', 'uilo.config.mjs', 'uilo.config.js', 'uilo.config.json'];
-const LEGACY_RULES_FILES = [
-  'rules.config.ts',
-  'rules.config.mjs',
-  'rules.config.js',
-  'rules.config.json',
-];
 const requireConfig = createRequire(import.meta.url);
 const cache = new Map();
 
@@ -81,15 +75,6 @@ const readPackageWarnings = (root) => {
 
 export const findUiloConfig = (root) => findFile(root, CONFIG_FILES);
 
-const mergeLegacyRules = (config, dir, warnings) => {
-  if (config.rules) return config;
-  const legacyRules = findFile(dir, LEGACY_RULES_FILES);
-  if (!legacyRules) return config;
-  config.rules = ensureObject(readConfigFile(legacyRules));
-  warnings.push('rules 段仍来自 rules.config.*，请迁移到 uilo.config.ts 的 rules 段');
-  return config;
-};
-
 export const loadUiloConfig = (root, options = {}) => {
   const dir = path.resolve(root);
   if (!options.fresh && cache.has(dir)) return cache.get(dir);
@@ -100,11 +85,9 @@ export const loadUiloConfig = (root, options = {}) => {
 
   if (file) {
     try {
-      const config = mergeLegacyRules(ensureObject(readConfigFile(file)), dir, warnings);
       result = {
-        config,
+        config: ensureObject(readConfigFile(file)),
         file,
-        legacy: false,
         error: null,
         warnings,
       };
@@ -112,34 +95,12 @@ export const loadUiloConfig = (root, options = {}) => {
       result = {
         config: {},
         file,
-        legacy: false,
         error: `${path.basename(file)} 无法加载：${error.message}`,
         warnings,
       };
     }
   } else {
-    const legacyFile = findFile(dir, LEGACY_RULES_FILES);
-    if (legacyFile) {
-      try {
-        result = {
-          config: { rules: ensureObject(readConfigFile(legacyFile)) },
-          file: legacyFile,
-          legacy: true,
-          error: null,
-          warnings: [...warnings, 'rules.config.* 已弃用，请迁移到 uilo.config.ts 的 rules 段'],
-        };
-      } catch (error) {
-        result = {
-          config: {},
-          file: legacyFile,
-          legacy: true,
-          error: `${path.basename(legacyFile)} 无法加载：${error.message}`,
-          warnings,
-        };
-      }
-    } else {
-      result = { config: {}, file: null, legacy: false, error: null, warnings };
-    }
+    result = { config: {}, file: null, error: null, warnings };
   }
 
   cache.set(dir, result);
@@ -377,6 +338,9 @@ const validatePackageBuildOptions = (pkg, issues) => {
   if (pkg.flushExamples !== undefined && typeof pkg.flushExamples !== 'boolean') {
     issues.push('docs.package.flushExamples 必须是布尔值');
   }
+  if (pkg.readmeApi !== undefined && !['inline', 'collapsible'].includes(pkg.readmeApi)) {
+    issues.push('docs.package.readmeApi 必须是 inline | collapsible');
+  }
   validateReadmeBanner(pkg.readmeBanner, issues);
   validateCommands(pkg.commands, issues);
 };
@@ -388,7 +352,18 @@ const validatePackage = (pkg, issues) => {
   if (pkg.siteId && !DOC_SITE_IDS.includes(pkg.siteId)) {
     issues.push(`docs.package.siteId 必须是 ${DOC_SITE_IDS.join(' | ')}`);
   }
-  validateStringFields(pkg, ['name', 'slug', 'sitePath', 'since'], 'docs.package', issues);
+  validateStringFields(
+    pkg,
+    ['name', 'slug', 'sitePath', 'since', 'repository'],
+    'docs.package',
+    issues,
+  );
+  if (
+    pkg.repository !== undefined &&
+    (typeof pkg.repository !== 'string' || !/^https?:\/\//.test(pkg.repository.trim()))
+  ) {
+    issues.push('docs.package.repository 必须是真实仓库的 http(s) URL');
+  }
   if (pkg.input !== undefined) validatePackageInput(pkg.input, issues);
   if (pkg.output !== undefined) validatePackageOutput(pkg.output, issues);
   validatePackageText(pkg, issues);
@@ -434,7 +409,7 @@ const validateSiteOutput = (output, issues) => {
   }
   validateStringFields(
     output,
-    ['root', 'pages', 'sidebar', 'manifest', 'missing', 'nav'],
+    ['root', 'pages', 'sidebar', 'manifest', 'missing', 'nav', 'llms', 'llmsFull'],
     'docs.site.output',
     issues,
   );
@@ -675,83 +650,112 @@ const validateCli = (cli, issues) => {
 
 const RULE_OUTPUT_FILES = ['AGENTS.md', 'CLAUDE.md'];
 
-const isSafeRepoPattern = (value) => {
+const isSafeRuleGlob = (value) => {
   if (typeof value !== 'string') return false;
   const pattern = value.trim().replaceAll('\\', '/');
   if (!pattern || pattern.startsWith('!') || pattern.startsWith('~')) return false;
-  if (path.posix.isAbsolute(pattern) || /^[A-Za-z]:\//.test(pattern)) return false;
   return !pattern.split('/').includes('..');
 };
 
-const normalizeSkillExclude = (value) => {
-  if (value === undefined) return [];
-  return Array.isArray(value) ? value : [value];
-};
-
-const readSkillDeclaration = (item, prefix, issues) => {
-  if (typeof item === 'string') {
-    const value = item.trim();
-    return { name: value, glob: value, exclude: [] };
+const validateRulePatternField = (value, label, issues, { required }) => {
+  if (value === undefined) {
+    if (required) issues.push(`${label} 必须是非空字符串或字符串数组`);
+    return;
   }
-  if (item && typeof item === 'object' && !Array.isArray(item)) {
-    return {
-      name: typeof item.name === 'string' ? item.name.trim() : '',
-      glob: typeof item.glob === 'string' ? item.glob.trim() : '',
-      exclude: normalizeSkillExclude(item.exclude),
-    };
-  }
-  issues.push(`${prefix} 必须是非空 glob 字符串或 { name, glob, exclude? }`);
-  return null;
-};
-
-const validateSkillDeclaration = (declaration, prefix, names, issues) => {
-  const { name, glob, exclude } = declaration;
-  if (!name) issues.push(`${prefix}.name 必须是非空字符串`);
-  if (!glob) issues.push(`${prefix}.glob 必须是非空字符串`);
-  else if (!isSafeRepoPattern(glob)) {
-    issues.push(`${prefix}.glob 必须是仓库内相对 glob 路径`);
-  }
-  if (name && names.has(name)) issues.push(`rules.skills 分组名重复：${name}`);
-  if (name) names.add(name);
-  for (const pattern of exclude) {
-    if (!isSafeRepoPattern(pattern)) {
-      issues.push(`${prefix}.exclude 必须是仓库内相对 glob 路径`);
+  if (typeof value === 'string') {
+    if (!isSafeRuleGlob(value)) {
+      issues.push(`${label} 必须是仓库内相对或绝对 glob 路径`);
     }
+    return;
+  }
+  if (!Array.isArray(value) || !value.every((pattern) => typeof pattern === 'string')) {
+    issues.push(`${label} 必须是非空字符串或字符串数组`);
+    return;
+  }
+  if (required && value.length === 0) {
+    issues.push(`${label} 必须是非空字符串或字符串数组`);
+    return;
+  }
+  value.forEach((pattern, index) => {
+    if (!isSafeRuleGlob(pattern)) {
+      const suffix = value.length > 1 ? `[${index}]` : '';
+      issues.push(`${label}${suffix} 必须是仓库内相对或绝对 glob 路径`);
+    }
+  });
+};
+
+const validateInlineField = (value, label, issues) => {
+  if (value === undefined || typeof value === 'boolean') return;
+  const valid =
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((selector) => typeof selector === 'string' && isSafeRuleGlob(selector));
+  if (!valid) {
+    issues.push(`${label} 必须是布尔值或非空选择器字符串数组（glob、路径或文档 ID）`);
   }
 };
 
-const validateSkills = (skills, issues) => {
-  if (skills === undefined) return;
-  if (!Array.isArray(skills)) {
-    issues.push('rules.skills 必须是数组');
+const validateSourceItem = (item, prefix, issues) => {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    issues.push(`${prefix} 必须是 { name, desc?, glob, exclude?, inline? } 对象`);
+    return null;
+  }
+  const name = typeof item.name === 'string' ? item.name.trim() : '';
+  if (!name) issues.push(`${prefix}.name 必须是非空字符串`);
+  if (item.desc !== undefined && (typeof item.desc !== 'string' || !item.desc.trim())) {
+    issues.push(`${prefix}.desc 必须是非空字符串`);
+  }
+  validateRulePatternField(item.glob, `${prefix}.glob`, issues, { required: true });
+  validateRulePatternField(item.exclude, `${prefix}.exclude`, issues, { required: false });
+  validateInlineField(item.inline, `${prefix}.inline`, issues);
+  if (item.optional !== undefined && typeof item.optional !== 'boolean') {
+    issues.push(`${prefix}.optional 必须是布尔值`);
+  }
+  return name || null;
+};
+
+const validateSources = (sources, issues) => {
+  if (sources === undefined) return;
+  if (!Array.isArray(sources)) {
+    issues.push('rules.sources 必须是数组');
     return;
   }
   const names = new Set();
-  skills.forEach((item, index) => {
-    const prefix = `rules.skills[${index}]`;
-    const declaration = readSkillDeclaration(item, prefix, issues);
-    if (declaration) validateSkillDeclaration(declaration, prefix, names, issues);
+  sources.forEach((item, index) => {
+    const name = validateSourceItem(item, `rules.sources[${index}]`, issues);
+    if (!name) return;
+    if (names.has(name)) issues.push(`rules.sources 分组名重复：${name}`);
+    names.add(name);
   });
 };
+
+const validateRulesOutputs = (outputs, issues) => {
+  if (outputs === undefined) return;
+  if (!Array.isArray(outputs) || outputs.length === 0) {
+    issues.push('rules.outputs 必须是非空数组');
+    return;
+  }
+  if (!outputs.every((item) => RULE_OUTPUT_FILES.includes(item))) {
+    issues.push(`rules.outputs 只支持 ${RULE_OUTPUT_FILES.join('、')}`);
+    return;
+  }
+  if (new Set(outputs).size !== outputs.length) {
+    issues.push('rules.outputs 不能重复');
+  }
+};
+
+const RULE_CONFIG_KEYS = new Set(['always', 'outputs', 'sources']);
 
 const validateRules = (rules, issues) => {
   if (!rules || typeof rules !== 'object' || Array.isArray(rules)) {
     issues.push('rules 必须是对象');
     return;
   }
-  validateSkills(rules.skills, issues);
-  if (rules.outputs === undefined) return;
-  if (!Array.isArray(rules.outputs) || rules.outputs.length === 0) {
-    issues.push('rules.outputs 必须是非空数组');
-    return;
+  for (const key of Object.keys(rules)) {
+    if (!RULE_CONFIG_KEYS.has(key)) issues.push(`rules.${key} 不支持`);
   }
-  if (!rules.outputs.every((item) => RULE_OUTPUT_FILES.includes(item))) {
-    issues.push(`rules.outputs 只支持 ${RULE_OUTPUT_FILES.join('、')}`);
-    return;
-  }
-  if (new Set(rules.outputs).size !== rules.outputs.length) {
-    issues.push('rules.outputs 不能重复');
-  }
+  validateSources(rules.sources, issues);
+  validateRulesOutputs(rules.outputs, issues);
 };
 
 export const validateUiloConfig = (config) => {

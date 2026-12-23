@@ -63,19 +63,43 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
-`rules` 段支持 `always`、`resident`、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `skills` 分组；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
+`rules` 段支持 `always`（文档 ID 或路径）、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `sources` 文档源；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
 
-`skills` 是可选附加扩展：每项为 `{ name, glob, exclude? }` 或 glob 字符串简写，一个 glob 独立分组，只生成 Skill 索引而不内联、复制或分发 Skill。`glob` / `exclude` 为仓库根相对模式（禁止绝对路径、`..` 与软链逃逸）。
+`sources` 是通用文档源配置：每项 `{ name, desc?, glob, exclude?, inline? }`，不区分规则 / Skill；`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，其余按 `name` 分组进入按需索引。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）。省略 `sources` 使用内置默认源（项目说明、公共规则、项目规则、本地说明、本地规则）。
+
+内置默认源（省略 `sources` 时生效）为：项目说明（`AGENTS.project.md` inline）、公共规则（`docs/agents/**/*.md`）、项目规则（`docs/agents.project/**/*.md`）、本地说明（`AGENTS.local.md` inline）、本地规则（`docs/agents.local/**/*.md`）。`@uilo/config/rules` 以 `defaultRules`（普通项目）与 `defaultRulesRepo`（规则源仓库）导出默认配置，修改默认值应使用 `composeConfig(defaultRules, ...)` 搭配 `ops`（`append` / `removeBy` / `map` 等）或 `customize`；不基于默认值直接写 `sources` 时才完整替换默认源。
+
+```ts
+import { composeConfig, ops, append, removeBy } from '@uilo/config';
+import { defaultRules } from '@uilo/config/rules';
+
+rules: composeConfig(defaultRules, {
+  always: ['core/规则体系'],
+  sources: ops(
+    removeBy('name', '本地规则'),
+    append({ name: '项目 Skill', glob: 'skills/*/SKILL.md' }),
+  ),
+});
+```
 
 ```json
 {
   "rules": {
-    "always": [],
-    "resident": [],
+    "always": ["core/规则体系"],
     "outputs": ["AGENTS.md", "CLAUDE.md"],
-    "skills": [
-      { "name": "项目 Skill", "glob": "skills/*", "exclude": ["skills/archive/**"] },
-      { "name": "Kit Skill", "glob": "packages/kit/skills/*" }
+    "sources": [
+      { "name": "项目说明", "glob": "AGENTS.project.md", "inline": true },
+      {
+        "name": "公共规则",
+        "glob": "docs/agents/**/*.md",
+        "exclude": ["**/README.md", "**/AGENTS.md"]
+      },
+      {
+        "name": "项目 Skill",
+        "desc": "按 description 判断相关后读取基准目录下 `<id>/SKILL.md` 及资源。",
+        "glob": "skills/*/SKILL.md",
+        "exclude": ["skills/archive/**"]
+      }
     ]
   }
 }
@@ -170,7 +194,7 @@ export default defineUiloConfig({
 - [`DocsPackageInput`](/zh-CN/packages/config#type-DocsPackageInput) / [`DocsPackageOutput`](/zh-CN/packages/config#type-DocsPackageOutput)
 - [`DocsSiteInput`](/zh-CN/packages/config#type-DocsSiteInput) / [`DocsSiteOutput`](/zh-CN/packages/config#type-DocsSiteOutput)
 
-文档站构建使用 `@uilo/config/docs-site` 的 [`defineDocsSiteConfig`](#definedocssiteconfig)、[`docsSites`](#type-DocsSiteDefinition)、[`siteUrl`](#siteurl)、[`docsMarkdownConfig`](#docsmarkdownconfig)、[`docsLocaleThemeConfig`](#docslocalethemeconfig) 等；文档生成 CLI 由 [`@uilo/cli-docs`](/zh-CN/packages/cli-docs) 提供。
+文档站构建使用 `@uilo/config/docs-site` 的 [`defineDocsSiteConfig`](#definedocssiteconfig)、[`docsSites`](#type-DocsSiteDefinition)、[`siteUrl`](#siteurl)、[`docsMarkdownConfig`](#docsmarkdownconfig)、[`docsLocaleThemeConfig`](#docslocalethemeconfig) 等；文档生成 CLI 由 [`@uilo/cli-docs`](/zh-CN/cli/cli-docs) 提供。
 
 ## 命令
 

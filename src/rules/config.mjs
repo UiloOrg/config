@@ -1,43 +1,81 @@
 export const defineRulesConfig = (config) => config;
 
+const DEFAULT_EXCLUDES = ['**/README.md', '**/AGENTS.md'];
+
+export const defaultRules = {
+  always: [],
+  outputs: ['AGENTS.md'],
+  sources: [
+    { name: '项目说明', glob: 'AGENTS.project.md', inline: true, optional: true },
+    {
+      name: '公共规则',
+      glob: 'docs/agents/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      inline: false,
+      optional: true,
+    },
+    {
+      name: '项目规则',
+      glob: 'docs/agents.project/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      inline: false,
+      optional: true,
+    },
+    { name: '本地说明', glob: 'AGENTS.local.md', inline: true, optional: true },
+    {
+      name: '本地规则',
+      glob: 'docs/agents.local/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      inline: false,
+      optional: true,
+    },
+  ],
+};
+
+export const defaultRulesRepo = {
+  always: [],
+  outputs: ['AGENTS.md'],
+  sources: [
+    {
+      name: '公共规则',
+      glob: '**/*.md',
+      exclude: ['README.md', 'AGENTS.md', ...DEFAULT_EXCLUDES],
+      inline: false,
+      optional: true,
+    },
+  ],
+};
+
 export const root = {
   always: ['core/规则体系'],
-  resident: [],
 };
 
 export const component = {
   always: ['frontend/组件规范', 'frontend/前端样式规范'],
-  resident: [],
 };
 
 export const functions = {
   always: ['core/函数拆分规范', 'core/版本与兼容'],
-  resident: [],
 };
 
 export const cli = {
   always: ['release/发布与更新', 'testing/发布前必测'],
-  resident: [],
 };
 
 export const hub = {
   always: ['identity/身份与权限', 'security/安全基线'],
-  resident: [],
 };
 
 export const shell = {
   always: ['security/安全基线', 'desktop/桌面壳'],
-  resident: [],
 };
 
 export const platform = {
   always: ['core/版本与兼容', 'security/数据与隐私'],
-  resident: [],
 };
 
 export const aggregator = {
   always: [],
-  resident: [],
 };
 
 export const domains = {

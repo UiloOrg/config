@@ -7,7 +7,7 @@ Unified project configuration for build, test, linting, tsconfig, rule domains a
 **When to use**：Use when adding or changing toolchain and shared configuration for a Uilo project.
 
 - Category: Project Config
-- Since: 0.2.20
+- Since: 0.2.21
 - Repository: [UiloOrg/config](https://github.com/UiloOrg/config)
 - Documentation: [uiloorg.github.io/cli/packages/config](https://uiloorg.github.io/cli/packages/config)
 
@@ -80,19 +80,43 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
-The `rules` section supports `always`, `resident`, `outputs` (`AGENTS.md` / `CLAUDE.md`, defaulting to `['AGENTS.md']`) and optional `skills` groups; rule documents are built by `uilo-rules build` from `@uilo/cli-rules`.
+The `rules` section supports `always` (document ID or path), `outputs` (`AGENTS.md` / `CLAUDE.md`, defaulting to `['AGENTS.md']`) and optional `sources`; rule documents are built by `uilo-rules build` from `@uilo/cli-rules`.
 
-`skills` is an optional add-on: each item is `{ name, glob, exclude? }` or a shorthand glob string; each glob is an independent group that only generates a Skill index without inlining, copying or distributing skills. `glob` / `exclude` are repository-root-relative patterns (absolute paths, `..` and symlink escapes are rejected).
+`sources` is generic document-source config: each item is `{ name, desc?, glob, exclude?, inline? }` and does not distinguish rules / Skills; `name` groups and optional `desc` overrides the default usage guidance; `inline: true` inlines the whole group, while a string array selects a subset by document ID / repository-relative or absolute `.md` path / glob; inlined documents stay out of the index and the rest join the on-demand index grouped by `name`. `glob` / `exclude` accept repository-relative or repository-contained absolute patterns (`..` and escaping the repository are rejected). Omitting `sources` uses built-in defaults (project note, public rules, project rules, local note, local rules).
+
+Built-in defaults (used when `sources` is omitted): project note (`AGENTS.project.md` inline), public rules (`docs/agents/**/*.md`), project rules (`docs/agents.project/**/*.md`), local note (`AGENTS.local.md` inline) and local rules (`docs/agents.local/**/*.md`). `@uilo/config/rules` exports defaults as `defaultRules` (regular projects) and `defaultRulesRepo` (rule source repository); customize defaults with `composeConfig(defaultRules, ...)` plus `ops` (`append` / `removeBy` / `map`, etc.) or `customize`. Writing `sources` without basing on the defaults fully replaces them.
+
+```ts
+import { composeConfig, ops, append, removeBy } from '@uilo/config';
+import { defaultRules } from '@uilo/config/rules';
+
+rules: composeConfig(defaultRules, {
+  always: ['core/规则体系'],
+  sources: ops(
+    removeBy('name', '本地规则'),
+    append({ name: '项目 Skill', glob: 'skills/*/SKILL.md' }),
+  ),
+});
+```
 
 ```json
 {
   "rules": {
-    "always": [],
-    "resident": [],
+    "always": ["core/规则体系"],
     "outputs": ["AGENTS.md", "CLAUDE.md"],
-    "skills": [
-      { "name": "Project Skills", "glob": "skills/*", "exclude": ["skills/archive/**"] },
-      { "name": "Kit Skills", "glob": "packages/kit/skills/*" }
+    "sources": [
+      { "name": "项目说明", "glob": "AGENTS.project.md", "inline": true },
+      {
+        "name": "公共规则",
+        "glob": "docs/agents/**/*.md",
+        "exclude": ["**/README.md", "**/AGENTS.md"]
+      },
+      {
+        "name": "项目 Skill",
+        "desc": "按 description 判断相关后读取基准目录下 `<id>/SKILL.md` 及资源。",
+        "glob": "skills/*/SKILL.md",
+        "exclude": ["skills/archive/**"]
+      }
     ]
   }
 }
@@ -187,7 +211,7 @@ See the type tables for fields, defaults and full shapes:
 - [`DocsPackageInput`](https://uiloorg.github.io/cli/packages/config#type-DocsPackageInput) / [`DocsPackageOutput`](https://uiloorg.github.io/cli/packages/config#type-DocsPackageOutput)
 - [`DocsSiteInput`](https://uiloorg.github.io/cli/packages/config#type-DocsSiteInput) / [`DocsSiteOutput`](https://uiloorg.github.io/cli/packages/config#type-DocsSiteOutput)
 
-Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfig`](#definedocssiteconfig), [`docsSites`](#type-DocsSiteDefinition), [`siteUrl`](#siteurl), [`docsMarkdownConfig`](#docsmarkdownconfig), [`docsLocaleThemeConfig`](#docslocalethemeconfig) and navigation; the [`@uilo/cli-docs`](https://uiloorg.github.io/cli/packages/cli-docs) package provides the docs generator CLI.
+Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfig`](#definedocssiteconfig), [`docsSites`](#type-DocsSiteDefinition), [`siteUrl`](#siteurl), [`docsMarkdownConfig`](#docsmarkdownconfig), [`docsLocaleThemeConfig`](#docslocalethemeconfig) and navigation; the [`@uilo/cli-docs`](https://uiloorg.github.io/cli/cli/cli-docs) package provides the docs generator CLI.
 
 ## Commands
 
@@ -734,6 +758,8 @@ Build Playwright E2E config.
 | `platform`         | `RulesConfig`                                   | —     | —           |
 | `aggregator`       | `RulesConfig`                                   | —     | —           |
 | `domains`          | `Record<string, RulesConfig>`                   | —     | —           |
+| `defaultRules`     | `RulesConfig`                                   | —     | —           |
+| `defaultRulesRepo` | `RulesConfig`                                   | —     | —           |
 | `base`             | `object`                                        | —     | —           |
 | `frontend`         | `object`                                        | —     | —           |
 | `pureDisplay`      | `object`                                        | —     | —           |
@@ -748,32 +774,28 @@ Supported rule document output targets.
 'AGENTS.md' | 'CLAUDE.md';
 ```
 
-#### `RuleSkillGroup`
+#### `RuleSource`
 
-Rule skill group configuration.
+Document source configuration.
 
-| Field      | Type                 | Default | Description                    |
-| ---------- | -------------------- | ------- | ------------------------------ |
-| `name`     | `string`             | `—`     | Group name.                    |
-| `glob`     | `string`             | `—`     | Root-relative positive glob.   |
-| `exclude?` | `string \| string[]` | `—`     | Root-relative exclusion globs. |
-
-#### `RuleSkillSource`
-
-Skill config item: group object or glob shorthand.
-
-```ts
-RuleSkillGroup | string;
-```
+| Field       | Type                  | Default | Description                                                                                |
+| ----------- | --------------------- | ------- | ------------------------------------------------------------------------------------------ |
+| `name`      | `string`              | `—`     | Unique group name.                                                                         |
+| `desc?`     | `string`              | `—`     | Optional usage guidance.                                                                   |
+| `glob`      | `string \| string[]`  | `—`     | Repository-relative or absolute glob.                                                      |
+| `exclude?`  | `string \| string[]`  | `—`     | Exclusion globs.                                                                           |
+| `inline?`   | `boolean \| string[]` | `—`     | Inline matched files: `true` inlines all; `string[]` selects by glob, path or document ID. |
+| `optional?` | `boolean`             | `—`     | Whether the source may match nothing.                                                      |
 
 #### `RulesConfig`
 
-| Field      | Type                   | Default | Description |
-| ---------- | ---------------------- | ------- | ----------- |
-| `always`   | `string[]`             | `—`     | —           |
-| `resident` | `string[]`             | `—`     | —           |
-| `outputs?` | `RuleDocumentTarget[]` | `—`     | —           |
-| `skills?`  | `RuleSkillSource[]`    | `—`     | —           |
+Rules config: required-reading selectors, output targets and document sources.
+
+| Field      | Type                   | Default | Description                                                 |
+| ---------- | ---------------------- | ------- | ----------------------------------------------------------- |
+| `always`   | `string[]`             | `—`     | Required-reading selectors: document ID or repository path. |
+| `outputs?` | `RuleDocumentTarget[]` | `—`     | Rule documents to build; defaults to `['AGENTS.md']`.       |
+| `sources?` | `RuleSource[]`         | `—`     | Document sources; built-in defaults when omitted.           |
 
 #### `ArrayOp`
 
@@ -1010,11 +1032,13 @@ string | Record<string, string>;
 | `sitePath?`      | `string`                     | `—`     | —           |
 | `category?`      | `LocalizedText`              | `—`     | —           |
 | `since?`         | `string`                     | `—`     | —           |
+| `repository?`    | `string`                     | `—`     | —           |
 | `input?`         | `DocsPackageInput`           | `—`     | —           |
 | `output?`        | `DocsPackageOutput`          | `—`     | —           |
 | `examplesOrder?` | `string[]`                   | `—`     | —           |
 | `flushExamples?` | `boolean`                    | `—`     | —           |
 | `readmeBanner?`  | `ReadmeBanner \| string`     | `—`     | —           |
+| `readmeApi?`     | `'inline' \| 'collapsible'`  | `—`     | —           |
 | `commands?`      | `CliCommandDoc[]`            | `—`     | —           |
 
 #### `DocsSiteEntrySource`
@@ -1042,6 +1066,8 @@ string | Record<string, string>;
 | `nav?`      | `string` | `—`     | —           |
 | `manifest?` | `string` | `—`     | —           |
 | `missing?`  | `string` | `—`     | —           |
+| `llms?`     | `string` | `—`     | —           |
+| `llmsFull?` | `string` | `—`     | —           |
 
 #### `DocsPluginLike`
 
@@ -1108,32 +1134,35 @@ string | Record<string, string>;
 
 #### `DocsSiteConfig`
 
-| Field         | Type                                                                | Default | Description |
-| ------------- | ------------------------------------------------------------------- | ------- | ----------- |
-| `readmes?`    | `boolean`                                                           | `—`     | —           |
-| `siteId`      | `DocSiteId`                                                         | `—`     | —           |
-| `input?`      | `DocsSiteInput`                                                     | `—`     | —           |
-| `output?`     | `DocsSiteOutput`                                                    | `—`     | —           |
-| `ignore?`     | `PathPattern`                                                       | `—`     | —           |
-| `components?` | `'local' \| 'theme'`                                                | `—`     | —           |
-| `routes?`     | `Partial<Record<DocKind, string>>`                                  | `—`     | —           |
-| `categories?` | `Record<string, { label: Record<string, string>; order?: number }>` | `—`     | —           |
-| `overview?`   | `DocsSiteOverviewConfig`                                            | `—`     | —           |
-| `areas?`      | `DocsSiteAreaConfig[]`                                              | `—`     | —           |
-| `themePage?`  | `Record<string, DocsThemePage>`                                     | `—`     | —           |
-| `templates?`  | `{ overview?: string; theme?: string }`                             | `—`     | —           |
-| `plugins?`    | `DocsPluginLike[]`                                                  | `—`     | —           |
-| `nav?`        | `Record<string, DocsSiteNavItem[]>`                                 | `—`     | —           |
-| `sidebar?`    | `Record<string, unknown>`                                           | `—`     | —           |
+| Field          | Type                                                                | Default | Description |
+| -------------- | ------------------------------------------------------------------- | ------- | ----------- |
+| `readmes?`     | `boolean`                                                           | `—`     | —           |
+| `siteId`       | `DocSiteId`                                                         | `—`     | —           |
+| `title?`       | `LocalizedText`                                                     | `—`     | —           |
+| `description?` | `LocalizedText`                                                     | `—`     | —           |
+| `input?`       | `DocsSiteInput`                                                     | `—`     | —           |
+| `output?`      | `DocsSiteOutput`                                                    | `—`     | —           |
+| `ignore?`      | `PathPattern`                                                       | `—`     | —           |
+| `components?`  | `'local' \| 'theme'`                                                | `—`     | —           |
+| `routes?`      | `Partial<Record<DocKind, string>>`                                  | `—`     | —           |
+| `categories?`  | `Record<string, { label: Record<string, string>; order?: number }>` | `—`     | —           |
+| `overview?`    | `DocsSiteOverviewConfig`                                            | `—`     | —           |
+| `areas?`       | `DocsSiteAreaConfig[]`                                              | `—`     | —           |
+| `themePage?`   | `Record<string, DocsThemePage>`                                     | `—`     | —           |
+| `templates?`   | `{ overview?: string; theme?: string }`                             | `—`     | —           |
+| `plugins?`     | `DocsPluginLike[]`                                                  | `—`     | —           |
+| `nav?`         | `Record<string, DocsSiteNavItem[]>`                                 | `—`     | —           |
+| `sidebar?`     | `Record<string, unknown>`                                           | `—`     | —           |
 
 #### `RulesConfigLike`
 
-| Field      | Type                   | Default | Description |
-| ---------- | ---------------------- | ------- | ----------- |
-| `always`   | `string[]`             | `—`     | —           |
-| `resident` | `string[]`             | `—`     | —           |
-| `outputs?` | `RuleDocumentTarget[]` | `—`     | —           |
-| `skills?`  | `RuleSkillSource[]`    | `—`     | —           |
+Compatible rules config shape.
+
+| Field      | Type                   | Default | Description                                                 |
+| ---------- | ---------------------- | ------- | ----------------------------------------------------------- |
+| `always`   | `string[]`             | `—`     | Required-reading selectors: document ID or repository path. |
+| `outputs?` | `RuleDocumentTarget[]` | `—`     | Rule documents to build; defaults to `['AGENTS.md']`.       |
+| `sources?` | `RuleSource[]`         | `—`     | Document sources; built-in defaults when omitted.           |
 
 #### `CliI18nConfig`
 
@@ -1181,7 +1210,6 @@ string | Record<string, string>;
 | ---------- | ---------------- | ------- | ----------- |
 | `config`   | `UiloConfig`     | `—`     | —           |
 | `file`     | `string \| null` | `—`     | —           |
-| `legacy`   | `boolean`        | `—`     | —           |
 | `error`    | `string \| null` | `—`     | —           |
 | `warnings` | `string[]`       | `—`     | —           |
 

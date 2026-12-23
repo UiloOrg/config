@@ -141,6 +141,8 @@ export interface DocsPackageConfig {
   category?: LocalizedText;
   /** 起始版本号。 */
   since?: string;
+  /** 真实仓库链接；省略时取 package.json repository 或 git remote。 */
+  repository?: string;
   /** 文档输入：按角色拆分的配置。 */
   input?: DocsPackageInput;
   /** README 输出：按角色拆分的配置。 */
@@ -151,6 +153,8 @@ export interface DocsPackageConfig {
   flushExamples?: boolean;
   /** README 顶部横幅图片配置，可传图片路径字符串或对象。 */
   readmeBanner?: ReadmeBanner | string;
+  /** README 中 API 参考展示方式，默认 inline；collapsible 用 details 折叠。 */
+  readmeApi?: 'inline' | 'collapsible';
   /** 静态声明的 CLI 命令文档（无需解析源码时使用）。 */
   commands?: CliCommandDoc[];
 }
@@ -187,6 +191,10 @@ export interface DocsSiteOutput {
   manifest?: string;
   /** i18n 缺失报告，默认 {root}/i18n-missing.json。 */
   missing?: string;
+  /** LLM 索引输出文件，默认 {root}/public/llms.txt。 */
+  llms?: string;
+  /** LLM 全文输出文件，默认 {root}/public/llms-full.txt。 */
+  llmsFull?: string;
 }
 
 /** 站点插件最小描述；插件对象必须包含唯一 name。 */
@@ -283,6 +291,10 @@ export interface DocsSiteConfig {
   readmes?: boolean;
   /** 站点标识。 */
   siteId: DocSiteId;
+  /** 站点标题（本地化）。 */
+  title?: LocalizedText;
+  /** 站点描述（本地化）。 */
+  description?: LocalizedText;
   /** 站点输入条目与路径基准。 */
   input?: DocsSiteInput;
   /** 生成内容输出路径。 */
@@ -314,29 +326,30 @@ export interface DocsSiteConfig {
 /** 规则文档输出目标。 @en Supported rule document output targets. */
 export type RuleDocumentTarget = 'AGENTS.md' | 'CLAUDE.md';
 
-/** 规则 Skill 分组配置。 @en Rule skill group configuration. */
-export interface RuleSkillGroup {
-  /** 分组名。 @en Group name. */
+/** 文档源配置。 @en Document source configuration. */
+export interface RuleSource {
+  /** 分组名，全局唯一。 @en Unique group name. */
   name: string;
-  /** 仓库根相对正向 glob。 @en Root-relative positive glob. */
-  glob: string;
-  /** 仓库根相对排除 glob。 @en Root-relative exclusion globs. */
+  /** 可选使用说明。 @en Optional usage guidance. */
+  desc?: string;
+  /** 仓库内相对或绝对 glob。 @en Repository-relative or absolute glob. */
+  glob: string | string[];
+  /** 排除 glob。 @en Exclusion globs. */
   exclude?: string | string[];
+  /** 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。 @en Inline matched files: `true` inlines all; `string[]` selects by glob, path or document ID. */
+  inline?: boolean | string[];
+  /** 是否允许缺失。 @en Whether the source may match nothing. */
+  optional?: boolean;
 }
 
-/** Skill 配置项：分组对象或 glob 字符串简写。 @en Skill config item: group object or glob shorthand. */
-export type RuleSkillSource = RuleSkillGroup | string;
-
-/** 兼容的规则配置结构。 */
+/** 兼容的规则配置结构。 @en Compatible rules config shape. */
 export interface RulesConfigLike {
-  /** 始终加载的规则项。 */
+  /** 必读选择器：文档 ID 或仓库内路径。 @en Required-reading selectors: document ID or repository path. */
   always: string[];
-  /** 常驻规则项。 */
-  resident: string[];
-  /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 */
+  /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 @en Rule documents to build; defaults to `['AGENTS.md']`. */
   outputs?: RuleDocumentTarget[];
-  /** 可选的 Skill glob 分组；仅生成 Skill 索引，不内联或分发 Skill。 */
-  skills?: RuleSkillSource[];
+  /** 文档源；省略时使用内置默认源。 @en Document sources; built-in defaults when omitted. */
+  sources?: RuleSource[];
 }
 
 /** CLI 文案语言与目录配置。 */
@@ -395,11 +408,9 @@ export interface LoadedUiloConfig {
   config: UiloConfig;
   /** 命中的配置文件路径，未找到时为 null。 */
   file: string | null;
-  /** 是否来自旧版配置来源。 */
-  legacy: boolean;
   /** 加载错误信息。 */
   error: string | null;
-  /** 兼容与迁移警告。 */
+  /** 配置告警。 */
   warnings: string[];
 }
 

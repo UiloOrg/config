@@ -1,29 +1,30 @@
 /** 规则文档输出目标。 @en Supported rule document output targets. */
 export type RuleDocumentTarget = 'AGENTS.md' | 'CLAUDE.md';
 
-/** 规则 Skill 分组配置。 @en Rule skill group configuration. */
-export interface RuleSkillGroup {
-  /** 分组名。 @en Group name. */
+/** 文档源配置。 @en Document source configuration. */
+export interface RuleSource {
+  /** 分组名，全局唯一。 @en Unique group name. */
   name: string;
-  /** 仓库根相对正向 glob。 @en Root-relative positive glob. */
-  glob: string;
-  /** 仓库根相对排除 glob。 @en Root-relative exclusion globs. */
+  /** 可选使用说明。 @en Optional usage guidance. */
+  desc?: string;
+  /** 仓库内相对或绝对 glob。 @en Repository-relative or absolute glob. */
+  glob: string | string[];
+  /** 排除 glob。 @en Exclusion globs. */
   exclude?: string | string[];
+  /** 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。 @en Inline matched files: `true` inlines all; `string[]` selects by glob, path or document ID. */
+  inline?: boolean | string[];
+  /** 是否允许缺失。 @en Whether the source may match nothing. */
+  optional?: boolean;
 }
 
-/** Skill 配置项：分组对象或 glob 字符串简写。 @en Skill config item: group object or glob shorthand. */
-export type RuleSkillSource = RuleSkillGroup | string;
-
-/** 规则域配置：始终加载、常驻规则项、输出目标与可选 Skill 分组。 */
+/** 规则域配置：必读选择器、输出目标与文档源。 @en Rules config: required-reading selectors, output targets and document sources. */
 export interface RulesConfig {
-  /** 始终加载的规则项。 */
+  /** 必读选择器：文档 ID 或仓库内路径。 @en Required-reading selectors: document ID or repository path. */
   always: string[];
-  /** 常驻规则项。 */
-  resident: string[];
-  /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 */
+  /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 @en Rule documents to build; defaults to `['AGENTS.md']`. */
   outputs?: RuleDocumentTarget[];
-  /** 可选的 Skill glob 分组；仅生成 Skill 索引。 */
-  skills?: RuleSkillSource[];
+  /** 文档源；省略时使用内置默认源。 @en Document sources; built-in defaults when omitted. */
+  sources?: RuleSource[];
 }
 
 /** 单个数组操作指令。 */
