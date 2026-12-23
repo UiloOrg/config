@@ -695,18 +695,7 @@ const validateInlineField = (value, label, issues) => {
   }
 };
 
-const validateCustomField = (value, label, issues, inline) => {
-  if (value === undefined) return;
-  const hasInline = inline !== undefined && inline !== false;
-  if (hasInline) {
-    issues.push(`${label} 不能与 inline 同时使用`);
-    return;
-  }
-  if (typeof value === 'boolean') return;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    issues.push(`${label} 必须是布尔值或 { target?: string } 对象`);
-    return;
-  }
+const validateCustomObject = (value, label, issues) => {
   for (const key of Object.keys(value)) {
     if (key !== 'target') issues.push(`${label}.${key} 不是支持的字段（仅支持 target）`);
   }
@@ -716,6 +705,20 @@ const validateCustomField = (value, label, issues, inline) => {
   ) {
     issues.push(`${label}.target 必须是非空字符串`);
   }
+};
+
+const validateCustomField = (value, label, issues, inline) => {
+  if (value === undefined) return;
+  if (inline !== undefined && inline !== false) {
+    issues.push(`${label} 不能与 inline 同时使用`);
+    return;
+  }
+  if (typeof value === 'boolean') return;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    issues.push(`${label} 必须是布尔值或 { target?: string } 对象`);
+    return;
+  }
+  validateCustomObject(value, label, issues);
 };
 
 const validateSourceItem = (item, prefix, issues) => {
