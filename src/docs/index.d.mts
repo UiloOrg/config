@@ -285,6 +285,30 @@ export interface DocsSiteNavItem {
   [key: string]: unknown;
 }
 
+/** 站点 LLM / Agent 资源入口链接。 */
+export interface DocsSiteLlmsLink {
+  /** 链接标题（本地化）。 */
+  title: LocalizedText;
+  /** 站内逻辑路径（按语言与站点拼成绝对 URL）或绝对 URL。 */
+  url: string;
+  /** 链接说明（本地化），可选。 */
+  description?: LocalizedText;
+}
+
+/** 站点 LLM / Agent 资源入口分组。 */
+export interface DocsSiteLlmsSection {
+  /** 分组标题（本地化）。 */
+  title: LocalizedText;
+  /** 分组下的链接列表。 */
+  links: DocsSiteLlmsLink[];
+}
+
+/** 站点级 LLM / Agent 入口配置。 */
+export interface DocsSiteLlmsConfig {
+  /** 写入 `llms.txt` 与 `llms-full.txt` 顶部的资源分组。 */
+  sections?: DocsSiteLlmsSection[];
+}
+
 /** 聚合站点配置：输入条目来源、产物路径与站点导航扩展。 */
 export interface DocsSiteConfig {
   /** 生成文档时同时为各条目写入 README。 */
@@ -321,6 +345,8 @@ export interface DocsSiteConfig {
   nav?: Record<string, DocsSiteNavItem[]>;
   /** 站点侧栏扩展，递归合并进 `docs.site.output.sidebar`（数组追加、对象合并）。 */
   sidebar?: Record<string, unknown>;
+  /** 站点级 LLM / Agent 资源入口，写入 llms 索引与全文顶部。 */
+  llms?: DocsSiteLlmsConfig;
 }
 
 /** 规则文档输出目标。 @en Supported rule document output targets. */
@@ -402,6 +428,8 @@ export interface DocsSiteDefinition {
   origin: string;
   /** 站点部署 base 路径。 */
   base: string;
+  /** 是否展示在生态系统站点切换器中；未完成或未开源站点设为 false。 */
+  listed?: boolean;
 }
 
 /** 配置加载结果。 */

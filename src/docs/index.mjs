@@ -16,30 +16,35 @@ export const docsSites = Object.freeze({
     label: { 'zh-CN': 'Uilo', 'en-US': 'Uilo' },
     origin: DEFAULT_ORIGIN,
     base: '/uilo-stack/',
+    listed: true,
   }),
   kit: Object.freeze({
     id: 'kit',
     label: { 'zh-CN': '组件库', 'en-US': 'UI Kit' },
     origin: DEFAULT_ORIGIN,
     base: '/kit/',
+    listed: true,
   }),
   cli: Object.freeze({
     id: 'cli',
     label: { 'zh-CN': '命令行', 'en-US': 'CLI' },
     origin: DEFAULT_ORIGIN,
     base: '/cli/',
+    listed: true,
   }),
   runtime: Object.freeze({
     id: 'runtime',
     label: { 'zh-CN': '桌面运行时', 'en-US': 'Runtime' },
     origin: DEFAULT_ORIGIN,
     base: '/runtime/',
+    listed: false,
   }),
   platform: Object.freeze({
     id: 'platform',
     label: { 'zh-CN': '平台能力', 'en-US': 'Platform' },
     origin: DEFAULT_ORIGIN,
     base: '/platform/',
+    listed: false,
   }),
 });
 
@@ -588,6 +593,50 @@ const validateSiteNav = (nav, issues) => {
   }
 };
 
+const validateLlmsLink = (link, index, prefix, issues) => {
+  if (!link || typeof link !== 'object' || Array.isArray(link)) {
+    issues.push(`${prefix}[${index}] 必须是对象`);
+    return;
+  }
+  if (!isLocalizedText(link.title)) {
+    issues.push(`${prefix}[${index}].title 必须是字符串或本地化文案`);
+  }
+  if (!isString(link.url)) issues.push(`${prefix}[${index}].url 必须是非空字符串`);
+  if (link.description !== undefined && !isLocalizedText(link.description)) {
+    issues.push(`${prefix}[${index}].description 必须是字符串或本地化文案`);
+  }
+};
+
+const validateLlms = (llms, issues) => {
+  if (llms === undefined) return;
+  if (!llms || typeof llms !== 'object' || Array.isArray(llms)) {
+    issues.push('docs.site.llms 必须是对象');
+    return;
+  }
+  if (llms.sections === undefined) return;
+  if (!Array.isArray(llms.sections)) {
+    issues.push('docs.site.llms.sections 必须是数组');
+    return;
+  }
+  llms.sections.forEach((section, index) => {
+    const prefix = `docs.site.llms.sections[${index}]`;
+    if (!section || typeof section !== 'object' || Array.isArray(section)) {
+      issues.push(`${prefix} 必须是对象`);
+      return;
+    }
+    if (!isLocalizedText(section.title)) {
+      issues.push(`${prefix}.title 必须是字符串或本地化文案`);
+    }
+    if (!Array.isArray(section.links) || section.links.length === 0) {
+      issues.push(`${prefix}.links 必须是非空数组`);
+      return;
+    }
+    section.links.forEach((link, linkIndex) =>
+      validateLlmsLink(link, linkIndex, `${prefix}.links`, issues),
+    );
+  });
+};
+
 const validateSite = (site, issues) => {
   if (!DOC_SITE_IDS.includes(site.siteId)) {
     issues.push(`docs.site.siteId 必须是 ${DOC_SITE_IDS.join(' | ')}`);
@@ -610,6 +659,7 @@ const validateSite = (site, issues) => {
   validateTemplates(site.templates, ['overview', 'theme'], 'docs.site', issues);
   validatePlugins(site.plugins, issues);
   validateSiteNav(site.nav, issues);
+  validateLlms(site.llms, issues);
   if (
     site.sidebar !== undefined &&
     (!site.sidebar || typeof site.sidebar !== 'object' || Array.isArray(site.sidebar))

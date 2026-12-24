@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -183,6 +184,40 @@ test('docs-site nav helpers merge generated navigation and tolerate missing file
   );
 });
 
+test('docsSiteLink uses the configured LAN host and exposes the root site in dev', () => {
+  const moduleUrl = new URL('../src/docs-site/index.mjs', import.meta.url).href;
+  const script = `
+    const { docsSiteLink, docsSiteSwitcher } = await import(${JSON.stringify(moduleUrl)});
+    console.log(JSON.stringify({
+      root: docsSiteLink('root'),
+      rootZh: docsSiteLink('root', 'zh-CN'),
+      kit: docsSiteLink('kit'),
+      switcher: docsSiteSwitcher('kit', 'zh-CN'),
+    }));
+  `;
+  const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    timeout: 30000,
+    env: { ...process.env, UILO_DOCS_DEV: '1', UILO_DOCS_HOST: '192.168.1.25' },
+  });
+  const data = JSON.parse(output.trim().split('\n').at(-1) ?? '{}') as {
+    root: string;
+    rootZh: string;
+    kit: string;
+    switcher: {
+      items: { text: string; items: { text: string; link: string }[] }[];
+    };
+  };
+  assert.equal(data.root, 'http://192.168.1.25:5176/uilo-stack/');
+  assert.equal(data.rootZh, 'http://192.168.1.25:5176/uilo-stack/zh-CN/');
+  assert.equal(data.kit, 'http://192.168.1.25:6069/kit/');
+  const sites = data.switcher.items[0].items;
+  assert.ok(
+    sites.some((item) => item.link === 'http://192.168.1.25:5176/uilo-stack/zh-CN/'),
+  );
+  assert.ok(sites.every((item) => !item.text.includes('运行时') && !item.text.includes('平台能力')));
+});
+
 test('defineDocsSiteConfig centralizes base, locales, site switcher and sidebar', () => {
   const config = defineDocsSiteConfig({
     siteId: 'kit',
@@ -212,6 +247,9 @@ test('defineDocsSiteConfig centralizes base, locales, site switcher and sidebar'
   assert.equal(official?.text, '官方站点');
   assert.ok(official?.items?.some((item) => item.text === '命令行'));
   assert.ok(official?.items?.every((item) => item.text !== '组件库'));
+  assert.ok(
+    official?.items?.every((item) => item.text !== '桌面运行时' && item.text !== '平台能力'),
+  );
   assert.equal(docsSiteLink('kit'), 'https://uiloorg.github.io/kit/');
   assert.equal(docsSiteLink('kit', 'zh-CN'), 'https://uiloorg.github.io/kit/zh-CN/');
   assert.deepEqual(config.markdown.theme, { light: 'github-dark', dark: 'github-dark' });
@@ -263,7 +301,9 @@ test('defineDocsSiteConfig localizes description/footer and keeps factory defaul
   assert.equal(config.description, 'Components EN');
   assert.equal(config.markdown.lineNumbers, false);
   assert.deepEqual(config.markdown.theme, { light: 'github-dark', dark: 'github-dark' });
+  assert.ok(config.srcExclude.includes('agents.custom/**'));
   assert.ok(config.srcExclude.includes('agents.project/**'));
+  assert.ok(config.srcExclude.includes('agents.project.custom/**'));
   assert.ok(config.srcExclude.includes('agents.local/**'));
   assert.ok(config.srcExclude.includes('.uilo-docs/**'));
   assert.ok(config.srcExclude.includes('extra/**'));
@@ -468,6 +508,87 @@ test('validateUiloConfig accepts canonical docs input/output shapes', () => {
   assert.ok(issues.some((item) => item.includes('docs.package.output.readme')));
   assert.ok(issues.some((item) => item.includes('docs.site.output.pages')));
   assert.ok(issues.some((item) => item.includes('docs.site.input 必须是')));
+});
+
+test('validateUiloConfig validates site llms sections and links', () => {
+  assert.deepEqual(
+    validateUiloConfig({
+      docs: {
+        site: {
+          siteId: 'kit',
+          input: { entries: [{ dir: 'packages/*', group: 'basic' }] },
+          output: { root: 'docs' },
+          llms: {
+            sections: [
+              {
+                title: { 'zh-CN': 'Agent 接入', 'en-US': 'Agent setup' },
+                links: [
+                  {
+                    title: { 'zh-CN': '接入说明', 'en-US': 'Setup guide' },
+                    url: '/guide/agent-skill',
+                    description: { 'zh-CN': '说明', 'en-US': 'Guide' },
+                  },
+                  { title: 'Raw', url: 'https://example.test/spec' },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    }),
+    [],
+  );
+  const issues = validateUiloConfig({
+    docs: {
+      site: {
+        siteId: 'kit',
+        input: { entries: [{ dir: 'packages/*', group: 'basic' }] },
+        output: { root: 'docs' },
+        llms: {
+          sections: [
+            { title: 1, links: [] },
+            { title: 'Group', links: 'bad' },
+            {
+              title: 'Group',
+              links: [
+                { title: 1, url: ' ' },
+                { title: 'Ok', url: '/ok', description: 1 },
+              ],
+            },
+          ],
+        },
+      },
+    } as unknown as Parameters<typeof validateUiloConfig>[0],
+  });
+  assert.ok(issues.some((item) => item.includes('docs.site.llms.sections[0].title')));
+  assert.ok(
+    issues.some((item) => item.includes('docs.site.llms.sections[0].links 必须是非空数组')),
+  );
+  assert.ok(
+    issues.some((item) => item.includes('docs.site.llms.sections[1].links 必须是非空数组')),
+  );
+  assert.ok(issues.some((item) => item.includes('docs.site.llms.sections[2].links[0].title')));
+  assert.ok(issues.some((item) => item.includes('docs.site.llms.sections[2].links[0].url')));
+  assert.ok(
+    issues.some((item) => item.includes('docs.site.llms.sections[2].links[1].description')),
+  );
+  const malformed = validateUiloConfig({
+    docs: {
+      site: { siteId: 'kit', input: { entries: [] }, output: { root: 'docs' }, llms: [] },
+    },
+  });
+  assert.ok(malformed.some((item) => item.includes('docs.site.llms 必须是对象')));
+  const badSections = validateUiloConfig({
+    docs: {
+      site: {
+        siteId: 'kit',
+        input: { entries: [] },
+        output: { root: 'docs' },
+        llms: { sections: {} },
+      },
+    },
+  });
+  assert.ok(badSections.some((item) => item.includes('docs.site.llms.sections 必须是数组')));
 });
 
 test('validateUiloConfig rejects removed duplicate config fields', () => {

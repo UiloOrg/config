@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 
 import { docsSites } from '../docs/index.mjs';
 
@@ -107,27 +108,64 @@ export const docsLocaleThemeConfig = (locale = 'en-US', overrides = {}) => ({
   ...overrides,
 });
 
-const DEV_SITE_LINKS = {
-  kit: 'http://127.0.0.1:6069/kit/',
-  cli: 'http://127.0.0.1:5173/cli/',
-  platform: 'http://127.0.0.1:5174/platform/',
-  runtime: 'http://127.0.0.1:5175/runtime/',
+const DEV_SITE_PORTS = {
+  root: 5176,
+  kit: 6069,
+  cli: 5173,
+  platform: 5174,
+  runtime: 5175,
 };
 
 const isDocsDev = () => process.env.UILO_DOCS_DEV === '1' || process.argv.includes('dev');
 
+const lanHost = () => {
+  try {
+    const interfaces = Object.values(networkInterfaces()).flat();
+    const address = interfaces.find(
+      (item) =>
+        item &&
+        item.family === 'IPv4' &&
+        !item.internal &&
+        !item.address.startsWith('169.254.'),
+    )?.address;
+    if (address) return address;
+  } catch {
+    // 无网络接口信息时回退本地地址
+  }
+  return '127.0.0.1';
+};
+
+const devHost = () => {
+  const configured = process.env.UILO_DOCS_HOST?.trim();
+  if (!configured) return lanHost();
+  if (configured.includes(':') && !configured.startsWith('[')) return `[${configured}]`;
+  return configured;
+};
+
+const docsDevSiteLink = (siteId, locale = 'en-US') => {
+  const site = docsSites[siteId];
+  const port = DEV_SITE_PORTS[siteId];
+  if (!site || !port) return undefined;
+  const prefix = locale && locale !== 'en-US' ? `${locale}/` : '';
+  return `http://${devHost()}:${port}${site.base}${prefix}`;
+};
+
 export const docsSiteLink = (siteId, locale = 'en-US') => {
   const site = docsSites[siteId];
   if (!site) throw new Error(`[docs] 未知站点：${siteId}`);
+  if (isDocsDev()) {
+    const devLink = docsDevSiteLink(siteId, locale);
+    if (devLink) return devLink;
+  }
   const prefix = locale && locale !== 'en-US' ? `${locale}/` : '';
-  if (isDocsDev() && DEV_SITE_LINKS[siteId]) return `${DEV_SITE_LINKS[siteId]}${prefix}`;
   return `${site.origin}${site.base}${prefix}`;
 };
 
 const siteSwitcher = (siteId, locale) =>
   Object.values(docsSites)
+    .filter((site) => site.listed !== false)
     .filter((site) => site.id !== siteId)
-    .filter((site) => !isDocsDev() || Boolean(DEV_SITE_LINKS[site.id]))
+    .filter((site) => !isDocsDev() || Boolean(DEV_SITE_PORTS[site.id]))
     .map((site) => ({
       text: site.label[locale] ?? site.label['en-US'] ?? site.id,
       link: docsSiteLink(site.id, locale),
@@ -175,26 +213,18 @@ const resolveFooter = (footer, description, locale) => {
   };
 };
 
-const buildHead = (site, favicon, headExtra) => [
-  [
-    'link',
-    {
-      rel: 'icon',
-      type: 'image/svg+xml',
-      href: `${site.base}${String(favicon).replace(/^\//, '')}`,
-    },
-  ],
-  [
-    'meta',
-    {
-      name: 'viewport',
-      content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no',
-    },
-  ],
-  ['meta', { name: 'format-detection', content: 'telephone=no, email=no, address=no' }],
-  ['meta', { name: 'text-scale', content: 'scale' }],
-  ...headExtra,
-];
+const buildHead = (site, favicon, headExtra) => {
+  const faviconHref = /^(?:data:|https?:\/\/)/i.test(favicon)
+    ? favicon
+    : `${site.base}${String(favicon).replace(/^\//, '')}`;
+  return [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: faviconHref }],
+    ['meta', { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no' }],
+    ['meta', { name: 'format-detection', content: 'telephone=no, email=no, address=no' }],
+    ['meta', { name: 'text-scale', content: 'scale' }],
+    ...headExtra,
+  ];
+};
 
 const mergeLocales = (defaults, overrides) => {
   const merged = {};
@@ -213,7 +243,14 @@ const mergeLocales = (defaults, overrides) => {
 };
 
 const excludePatterns = (srcExclude) => {
-  const defaults = ['agents/**', 'agents.project/**', 'agents.local/**', '.uilo-docs/**'];
+  const defaults = [
+    'agents/**',
+    'agents.custom/**',
+    'agents.project/**',
+    'agents.project.custom/**',
+    'agents.local/**',
+    '.uilo-docs/**',
+  ];
   const extra = Array.isArray(srcExclude) ? srcExclude : srcExclude ? [srcExclude] : [];
   return [...new Set([...defaults, ...extra])];
 };

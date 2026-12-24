@@ -1225,12 +1225,13 @@ Compatible rules config shape.
 
 #### `DocsSiteDefinition`
 
-| Field    | Type                     | Default | Description |
-| -------- | ------------------------ | ------- | ----------- |
-| `id`     | `DocSiteId`              | `—`     | —           |
-| `label`  | `Record<string, string>` | `—`     | —           |
-| `origin` | `string`                 | `—`     | —           |
-| `base`   | `string`                 | `—`     | —           |
+| Field     | Type                     | Default | Description |
+| --------- | ------------------------ | ------- | ----------- |
+| `id`      | `DocSiteId`              | `—`     | —           |
+| `label`   | `Record<string, string>` | `—`     | —           |
+| `origin`  | `string`                 | `—`     | —           |
+| `base`    | `string`                 | `—`     | —           |
+| `listed?` | `boolean`                | `—`     | —           |
 
 #### `LoadedUiloConfig`
 
