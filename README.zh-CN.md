@@ -7,7 +7,7 @@
 **何时使用**：新增或调整 Uilo 项目的工具链与共享配置时使用。
 
 - 分类：工程配置
-- 起始版本：0.2.21
+- 起始版本：0.2.22
 - 仓库：[UiloOrg/config](https://github.com/UiloOrg/config)
 - 文档：[uiloorg.github.io/cli/zh-CN/packages/config](https://uiloorg.github.io/cli/zh-CN/packages/config)
 
@@ -82,7 +82,7 @@ export default { rules: component };
 
 `rules` 段支持 `always`（文档 ID 或路径）、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `sources` 文档源；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
 
-`sources` 是通用文档源配置：每项 `{ name, desc?, glob, exclude?, inline?, custom?, optional? }`，不区分规则 / Skill；`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，其余按 `name` 分组进入按需索引。`custom` 为布尔值或 `{ target?: string }`（默认 target `公共规则`），标记项目定制层，文件与目标规则同 ID 且 `description` 为 `项目差异：` + 目标描述；与 `inline` 互斥。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）。省略 `sources` 使用内置默认源（项目说明、公共规则、项目定制、私有规则、项目规则、项目规则定制、本地说明、本地规则）。
+`sources` 是通用文档源配置：每项 `{ name, desc?, glob, exclude?, inline?, custom?, optional? }`，不区分规则 / Skill；`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，其余按 `name` 分组进入按需索引。`custom` 为布尔值或 `{ target?: string }`（默认 target `公共规则`），标记项目定制层，文件与目标规则同 ID 且 `description` 为 `项目差异：` + 目标描述；与 `inline` 互斥。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）；`optional: true` 允许源缺失。省略 `sources` 使用内置默认源（项目说明、公共规则、项目定制、私有规则、项目规则、项目规则定制、本地说明、本地规则）。
 
 内置默认源（省略 `sources` 时生效）为：项目说明（`AGENTS.project.md` inline）、公共规则（`docs/agents/**/*.md`）、项目定制（`docs/agents.custom/**/*.md`，`custom: true`，排除 `private/`）、私有规则（`docs/agents.custom/private/**/*.md`）、项目规则（`docs/agents.project/**/*.md`）、项目规则定制（`docs/agents.project.custom/**/*.md`，`custom: { target: '项目规则' }`）、本地说明（`AGENTS.local.md` inline）、本地规则（`docs/agents.local/**/*.md`）。`@uilo/config/rules` 以 `defaultRules`（普通项目）与 `defaultRulesRepo`（规则源仓库）导出默认配置，修改默认值应使用 `composeConfig(defaultRules, ...)` 搭配 `ops`（`append` / `removeBy` / `map` 等）或 `customize`；不基于默认值直接写 `sources` 时才完整替换默认源。
 
@@ -121,6 +121,32 @@ rules: composeConfig(defaultRules, {
   }
 }
 ```
+
+### 规则定制（`rules.custom`）
+
+公开通用规则与项目私有差异通过 `custom` 关联：默认源已内置下列目录，零配置即可接入：
+
+```text
+docs/agents/<theme>/<topic>.md                  # 公共规则
+docs/agents.custom/<theme>/<topic>.md           # 项目定制（与公共规则同 ID）
+docs/agents.custom/private/<theme>/<topic>.md   # 私有规则（无公开基线的完整规则）
+docs/agents.project/<topic>.md                  # 项目独立规则
+docs/agents.project.custom/<topic>.md           # 项目规则定制（target = 项目规则）
+```
+
+- 定制源：`{ name: '项目定制', custom: true, glob: 'docs/agents.custom/**/*.md', exclude: ['**/README.md', '**/AGENTS.md', 'docs/agents.custom/private/**'], optional: true }`；`custom: true` 等价于 `custom: { target: '公共规则' }`，其他 target 写 `custom: { target: '项目规则' }`。
+- 定制文件与 target 文件相对路径、文档 ID 相同；frontmatter `description` 严格为 `项目差异：` + target 规则 `description`；同一 `(target, ID)` 仅一份；`custom` 与 `inline` 互斥；target 必须是存在、非 custom、非 inline 且有命中条目的 source。
+
+```md
+---
+name: core-security-custom
+description: 项目差异：在修改安全基线、鉴权或密钥存储时使用。
+---
+```
+
+- 定制源有命中条目时，构建器在 `## 按需索引` 下按 source 名生成强制绑定文本（`「项目定制」↔「公共规则」：同名 ID 必须成对读取…`）；`always` 同名 ID 同时命中基础与定制文档。
+- 私有规则 source 不设 `custom`，不要求同 ID 或 `项目差异：` 前缀；默认 `docs/agents.custom/private/**/*.md`。
+- 推荐命令：`uilo-rules build` 生成；`uilo-rules check --only rules` 校验；详细的文件规范、显式 `sources` 配置和错误说明见 `@uilo/cli-rules` 文档的「项目定制与接入（rules.custom）」。
 
 ## 入口速查
 
@@ -786,8 +812,7 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 | `desc?`     | `string`              | `—`    | 可选使用说明。                                                                  |
 | `glob`      | `string \| string[]`  | `—`    | 仓库内相对或绝对 glob。                                                         |
 | `exclude?`  | `string \| string[]`  | `—`    | 排除 glob。                                                                     |
-| `inline?`   | `boolean \| string[]`            | `—`     | 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。                                                                                     |
-| `custom?`   | `boolean \| { target?: string }` | `—`     | 项目定制层：`true` 默认对应 `公共规则`；对象可指定非 custom、非 inline 的 source 名；与 `inline` 互斥。                                                             |
+| `inline?`   | `boolean \| string[]` | `—`    | 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。 |
 | `optional?` | `boolean`             | `—`    | 是否允许缺失。                                                                  |
 
 #### `RulesConfig`
