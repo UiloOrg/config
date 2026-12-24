@@ -1,6 +1,12 @@
 export const defineRulesConfig = (config) => config;
 
-const DEFAULT_EXCLUDES = ['**/README.md', '**/AGENTS.md'];
+const DEFAULT_EXCLUDES = [
+  '**/README.md',
+  '**/AGENTS.md',
+  '**/CONTRIBUTING.md',
+  '**/SECURITY.md',
+  '**/CODE_OF_CONDUCT.md',
+];
 
 export const defaultRules = {
   always: [],
@@ -62,7 +68,14 @@ export const defaultRulesRepo = {
     {
       name: '公共规则',
       glob: '**/*.md',
-      exclude: ['README.md', 'AGENTS.md', ...DEFAULT_EXCLUDES],
+      exclude: [
+        'README.md',
+        'AGENTS.md',
+        'CONTRIBUTING.md',
+        'SECURITY.md',
+        'CODE_OF_CONDUCT.md',
+        ...DEFAULT_EXCLUDES,
+      ],
       inline: false,
       optional: true,
     },
