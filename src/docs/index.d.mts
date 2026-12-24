@@ -109,7 +109,7 @@ export interface CliCommandDoc {
   aliases?: string[];
   /** 命令简述（本地化）。 */
   summary: LocalizedText;
-  /** 用法字符串，默认 `uilo-docs <name>`。 */
+  /** 用法字符串，默认 `uilo-press <name>`。 */
   usage?: string;
   /** 位置参数列表。 */
   args?: CliArgDoc[];

@@ -11,16 +11,16 @@ const unitsCheck = (files) => {
     : [];
 };
 
-const ruleChecks = () => ['uilo-rules check --only rules,agents'];
+const ruleChecks = () => ['uilo-agents-md check --only rules,agents'];
 
-const structureCheck = () => ['uilo-rules check'];
+const structureCheck = () => ['uilo-agents-md check'];
 
 const rules = {
   'AGENTS.project.md': structureCheck,
   'docs/agents.project/**/*.md': ruleChecks,
   'docs/agents.local/**/*.md': ruleChecks,
   'docs/agents/**/*.md': ruleChecks,
-  'src/i18n/*.json': ['uilo-rules check --only i18n'],
+  'src/i18n/*.json': ['uilo-agents-md check --only i18n'],
 };
 
 export const base = {

@@ -80,7 +80,7 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
-`rules` 段支持 `always`（文档 ID 或路径）、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `sources` 文档源；由 `@uilo/cli-rules` 的 `uilo-rules build` 构建规则文档。
+`rules` 段支持 `always`（文档 ID 或路径）、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）与可选 `sources` 文档源；由 `@uilo/cli-agents-md` 的 `uilo-agents-md build` 构建规则文档。
 
 `sources` 是通用文档源配置：每项 `{ name, desc?, glob, exclude?, inline?, custom?, optional? }`，不区分规则 / Skill；`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，其余按 `name` 分组进入按需索引。`custom` 为布尔值或 `{ target?: string }`（默认 target `公共规则`），标记项目定制层，文件与目标规则同 ID 且 `description` 为 `项目差异：` + 目标描述；与 `inline` 互斥。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）；`optional: true` 允许源缺失。省略 `sources` 使用内置默认源（项目说明、公共规则、项目定制、私有规则、项目规则、项目规则定制、本地说明、本地规则）。
 
@@ -146,7 +146,7 @@ description: 项目差异：在修改安全基线、鉴权或密钥存储时使�
 
 - 定制源有命中条目时，构建器在 `## 按需索引` 下按 source 名生成强制绑定文本（`「项目定制」↔「公共规则」：同名 ID 必须成对读取…`）；`always` 同名 ID 同时命中基础与定制文档。
 - 私有规则 source 不设 `custom`，不要求同 ID 或 `项目差异：` 前缀；默认 `docs/agents.custom/private/**/*.md`。
-- 推荐命令：`uilo-rules build` 生成；`uilo-rules check --only rules` 校验；详细的文件规范、显式 `sources` 配置和错误说明见 `@uilo/cli-rules` 文档的「项目定制与接入（rules.custom）」。
+- 推荐命令：`uilo-agents-md build` 生成；`uilo-agents-md check --only rules` 校验；详细的文件规范、显式 `sources` 配置和错误说明见 `@uilo/cli-agents-md` 文档的「项目定制与接入（rules.custom）」。
 
 ## 入口速查
 
@@ -237,11 +237,11 @@ export default defineUiloConfig({
 - [`DocsPackageInput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsPackageInput) / [`DocsPackageOutput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsPackageOutput)
 - [`DocsSiteInput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsSiteInput) / [`DocsSiteOutput`](https://uiloorg.github.io/cli/zh-CN/packages/config#type-DocsSiteOutput)
 
-文档站构建使用 `@uilo/config/docs-site` 的 [`defineDocsSiteConfig`](#definedocssiteconfig)、[`docsSites`](#type-DocsSiteDefinition)、[`siteUrl`](#siteurl)、[`docsMarkdownConfig`](#docsmarkdownconfig)、[`docsLocaleThemeConfig`](#docslocalethemeconfig) 等；文档生成 CLI 由 [`@uilo/cli-docs`](https://uiloorg.github.io/cli/zh-CN/cli/cli-docs) 提供。
+文档站构建使用 `@uilo/config/docs-site` 的 [`defineDocsSiteConfig`](#definedocssiteconfig)、[`docsSites`](#type-DocsSiteDefinition)、[`siteUrl`](#siteurl)、[`docsMarkdownConfig`](#docsmarkdownconfig)、[`docsLocaleThemeConfig`](#docslocalethemeconfig) 等；文档生成 CLI 由 [`@uilo/cli-press`](https://uiloorg.github.io/cli/zh-CN/cli/cli-press) 提供。
 
 ## 命令
 
-CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则文档构建命令 `uilo-rules` 由 `@uilo/cli-rules` 提供。本包只负责配置与类型入口，不再内置这两个 CLI。
+CI 编排命令 `uilo-ci` 由 `@uilo/cli-ci` 提供；规则文档构建命令 `uilo-agents-md` 由 `@uilo/cli-agents-md` 提供。本包只负责配置与类型入口，不再内置这两个 CLI。
 
 ## API
 
@@ -1087,15 +1087,15 @@ README 顶部横幅图片配置。
 
 静态声明的 CLI 命令文档。
 
-| 字段        | 类型              | 默认值 | 说明                                  |
-| ----------- | ----------------- | ------ | ------------------------------------- |
-| `name`      | `string`          | `—`    | 命令名。                              |
-| `aliases?`  | `string[]`        | `—`    | 命令别名列表。                        |
-| `summary`   | `LocalizedText`   | `—`    | 命令简述（本地化）。                  |
-| `usage?`    | `string`          | `—`    | 用法字符串，默认 `uilo-docs <name>`。 |
-| `args?`     | `CliArgDoc[]`     | `—`    | 位置参数列表。                        |
-| `options?`  | `CliOptionDoc[]`  | `—`    | 选项列表。                            |
-| `examples?` | `CliExampleDoc[]` | `—`    | 示例列表。                            |
+| 字段        | 类型              | 默认值 | 说明                                   |
+| ----------- | ----------------- | ------ | -------------------------------------- |
+| `name`      | `string`          | `—`    | 命令名。                               |
+| `aliases?`  | `string[]`        | `—`    | 命令别名列表。                         |
+| `summary`   | `LocalizedText`   | `—`    | 命令简述（本地化）。                   |
+| `usage?`    | `string`          | `—`    | 用法字符串，默认 `uilo-press <name>`。 |
+| `args?`     | `CliArgDoc[]`     | `—`    | 位置参数列表。                         |
+| `options?`  | `CliOptionDoc[]`  | `—`    | 选项列表。                             |
+| `examples?` | `CliExampleDoc[]` | `—`    | 示例列表。                             |
 
 #### `DocsPackageConfig`
 

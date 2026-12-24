@@ -80,7 +80,7 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
-The `rules` section supports `always` (document ID or path), `outputs` (`AGENTS.md` / `CLAUDE.md`, defaulting to `['AGENTS.md']`) and optional `sources`; rule documents are built by `uilo-rules build` from `@uilo/cli-rules`.
+The `rules` section supports `always` (document ID or path), `outputs` (`AGENTS.md` / `CLAUDE.md`, defaulting to `['AGENTS.md']`) and optional `sources`; rule documents are built by `uilo-agents-md build` from `@uilo/cli-agents-md`.
 
 `sources` is generic document-source config: each item is `{ name, desc?, glob, exclude?, inline?, custom?, optional? }` and does not distinguish rules / Skills; `name` groups and optional `desc` overrides the default usage guidance; `inline: true` inlines the whole group, while a string array selects a subset by document ID / repository-relative or absolute `.md` path / glob; inlined documents stay out of the index and the rest join the on-demand index grouped by `name`. `custom` is a boolean or `{ target?: string }` (default target `公共规则`), marks a customization layer whose files share the target source's document ID and prefix their `description` with `项目差异：`; it is mutually exclusive with `inline`. `glob` / `exclude` accept repository-relative or repository-contained absolute patterns (`..` and escaping the repository are rejected); `optional: true` allows a source to be absent. Omitting `sources` uses built-in defaults (project note, public rules, project customization, private rules, project rules, project rule customization, local note, local rules).
 
@@ -146,7 +146,7 @@ description: 项目差异：在修改安全基线、鉴权或密钥存储时使�
 
 - When a custom source has matched entries, the builder emits mandatory pairing text under `## 按需索引` keyed by source names (`「项目定制」↔「公共规则」…`); `always` matches the same ID in both base and custom groups.
 - Private rule sources omit `custom` and need neither matching IDs nor the `项目差异：` prefix; the default glob is `docs/agents.custom/private/**/*.md`.
-- Recommended commands: `uilo-rules build` to generate and `uilo-rules check --only rules` to validate; see the “Project customization and integration (`rules.custom`)” section of the `@uilo/cli-rules` documentation for full file rules, explicit `sources` config, and error cases.
+- Recommended commands: `uilo-agents-md build` to generate and `uilo-agents-md check --only rules` to validate; see the “Project customization and integration (`rules.custom`)” section of the `@uilo/cli-agents-md` documentation for full file rules, explicit `sources` config, and error cases.
 
 ## Entry point reference
 
@@ -237,11 +237,11 @@ See the type tables for fields, defaults and full shapes:
 - [`DocsPackageInput`](https://uiloorg.github.io/cli/packages/config#type-DocsPackageInput) / [`DocsPackageOutput`](https://uiloorg.github.io/cli/packages/config#type-DocsPackageOutput)
 - [`DocsSiteInput`](https://uiloorg.github.io/cli/packages/config#type-DocsSiteInput) / [`DocsSiteOutput`](https://uiloorg.github.io/cli/packages/config#type-DocsSiteOutput)
 
-Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfig`](#definedocssiteconfig), [`docsSites`](#type-DocsSiteDefinition), [`siteUrl`](#siteurl), [`docsMarkdownConfig`](#docsmarkdownconfig), [`docsLocaleThemeConfig`](#docslocalethemeconfig) and navigation; the [`@uilo/cli-docs`](https://uiloorg.github.io/cli/cli/cli-docs) package provides the docs generator CLI.
+Use `@uilo/config/docs-site` for VitePress helpers such as [`defineDocsSiteConfig`](#definedocssiteconfig), [`docsSites`](#type-DocsSiteDefinition), [`siteUrl`](#siteurl), [`docsMarkdownConfig`](#docsmarkdownconfig), [`docsLocaleThemeConfig`](#docslocalethemeconfig) and navigation; the [`@uilo/cli-press`](https://uiloorg.github.io/cli/cli/cli-press) package provides the docs generator CLI.
 
 ## Commands
 
-`uilo-ci` is provided by `@uilo/cli-ci`; the rule document builder command `uilo-rules` is provided by `@uilo/cli-rules`. This package provides configuration and types only.
+`uilo-ci` is provided by `@uilo/cli-ci`; the rule document builder command `uilo-agents-md` is provided by `@uilo/cli-agents-md`. This package provides configuration and types only.
 
 ## API
 
