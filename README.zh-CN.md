@@ -7,7 +7,6 @@
 **何时使用**：新增或调整 Uilo 项目的工具链与共享配置时使用。
 
 - 分类：工程配置
-- 起始版本：0.2.22
 - 仓库：[UiloOrg/config](https://github.com/UiloOrg/config)
 - 文档：[uiloorg.github.io/cli/zh-CN/packages/config](https://uiloorg.github.io/cli/zh-CN/packages/config)
 
@@ -1112,7 +1111,6 @@ README 顶部横幅图片配置。
 | `siteId?`        | `Exclude<DocSiteId, 'root'>` | `—`    | 归属站点，用于生成 README 中的文档链接。                               |
 | `sitePath?`      | `string`                     | `—`    | 站点内路径；配置后覆盖默认 `components/<slug>` 等推导。                |
 | `category?`      | `LocalizedText`              | `—`    | 分类标签（本地化），用于分组与导航。                                   |
-| `since?`         | `string`                     | `—`    | 起始版本号。                                                           |
 | `repository?`    | `string`                     | `—`    | 真实仓库链接；省略时取 package.json repository 或 git remote。         |
 | `input?`         | `DocsPackageInput`           | `—`    | 文档输入：按角色拆分的配置。                                           |
 | `output?`        | `DocsPackageOutput`          | `—`    | README 输出：按角色拆分的配置。                                        |

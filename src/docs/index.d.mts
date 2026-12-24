@@ -139,8 +139,6 @@ export interface DocsPackageConfig {
   sitePath?: string;
   /** 分类标签（本地化），用于分组与导航。 */
   category?: LocalizedText;
-  /** 起始版本号。 */
-  since?: string;
   /** 真实仓库链接；省略时取 package.json repository 或 git remote。 */
   repository?: string;
   /** 文档输入：按角色拆分的配置。 */

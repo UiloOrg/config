@@ -7,7 +7,6 @@ Unified project configuration for build, test, linting, tsconfig, rule domains a
 **When to use**：Use when adding or changing toolchain and shared configuration for a Uilo project.
 
 - Category: Project Config
-- Since: 0.2.22
 - Repository: [UiloOrg/config](https://github.com/UiloOrg/config)
 - Documentation: [uiloorg.github.io/cli/packages/config](https://uiloorg.github.io/cli/packages/config)
 
@@ -1058,7 +1057,6 @@ string | Record<string, string>;
 | `siteId?`        | `Exclude<DocSiteId, 'root'>` | `—`     | —           |
 | `sitePath?`      | `string`                     | `—`     | —           |
 | `category?`      | `LocalizedText`              | `—`     | —           |
-| `since?`         | `string`                     | `—`     | —           |
 | `repository?`    | `string`                     | `—`     | —           |
 | `input?`         | `DocsPackageInput`           | `—`     | —           |
 | `output?`        | `DocsPackageOutput`          | `—`     | —           |

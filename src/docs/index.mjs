@@ -359,7 +359,7 @@ const validatePackage = (pkg, issues) => {
   }
   validateStringFields(
     pkg,
-    ['name', 'slug', 'sitePath', 'since', 'repository'],
+    ['name', 'slug', 'sitePath', 'repository'],
     'docs.package',
     issues,
   );

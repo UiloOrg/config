@@ -73,8 +73,8 @@ importers:
         specifier: ^22.10.2
         version: 22.20.7
       '@uilo/cli-ci':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^1.0.0
+        version: 1.0.0
       '@uilo/cli-publish':
         specifier: ^0.1.2
         version: 0.1.2
@@ -1012,13 +1012,13 @@ packages:
     resolution: {integrity: sha512-uuz/zMKujKQzgU4k5ehS/H85l1tWgRq6W4Lk2YsQqPeNwM4YuiP1ri/jlhow3UZvGOdbVuphzKLojMml5YTEJQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@uilo/cli-ci@0.1.0':
-    resolution: {integrity: sha512-iTPtjEd3wsRVz4SZqG5i4//CIugokymgbvjOBrRuITQ260PmUOB2D6KnIXI9ru8B3i/0LCBhiT/JeYcdYEo/KQ==, tarball: http://127.0.0.1:4873/@uilo/cli-ci/-/cli-ci-0.1.0.tgz}
+  '@uilo/cli-ci@1.0.0':
+    resolution: {integrity: sha512-fhZY0m9ymvtc9v9EtmferpI9aXRBNhYZsenVY0uozrm/2zLEDK8VDGGsp2tafez0KUFq5ZIXvLUQQ6MLq21jyQ==, tarball: http://127.0.0.1:4873/@uilo/cli-ci/-/cli-ci-1.0.0.tgz}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@uilo/cli-i18n@0.1.0':
-    resolution: {integrity: sha512-kKeWp5qWXWdEg5kPb45LlxH0y4QZtjyZicfqV1ziBUO9MQFxCxKOSoaoPhhbdQZyeqn/9YNZf1YNFUdv+0mKLg==, tarball: http://127.0.0.1:4873/@uilo/cli-i18n/-/cli-i18n-0.1.0.tgz}
+  '@uilo/cli-i18n@1.0.0':
+    resolution: {integrity: sha512-MkaoNT/nSEk5zwwZ0uNxM8Ifn0IKprWjeHeLNhcm23D40QrYMxd0fwXyOwdY3eJsFBrKJ5WKp6JewJMAl4DmKg==, tarball: http://127.0.0.1:4873/@uilo/cli-i18n/-/cli-i18n-1.0.0.tgz}
     engines: {node: '>=24'}
 
   '@uilo/cli-publish@0.1.2':
@@ -1026,8 +1026,8 @@ packages:
     engines: {node: '>=24'}
     hasBin: true
 
-  '@uilo/i18n@0.1.5':
-    resolution: {integrity: sha512-TPuWWx7l64kfG/wPSnIZ//tf5NhQSc4RFzk71Q7sPeBDPZqhfjZjgExejjqJmo79FRWXguh4EeN5G7X3S+9cig==, tarball: http://127.0.0.1:4873/@uilo/i18n/-/i18n-0.1.5.tgz}
+  '@uilo/i18n@1.0.0':
+    resolution: {integrity: sha512-gY/2cywS4dV3dIcpoj9g2cI9Hu79JBU+u9nD0/nzrJb3TOJxo+5cPYksjSpAU2vt1+G3YkPDKUs7lpgf4XM8gA==, tarball: http://127.0.0.1:4873/@uilo/i18n/-/i18n-1.0.0.tgz}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -3618,18 +3618,18 @@ snapshots:
       '@typescript-eslint/types': 8.75.0
       eslint-visitor-keys: 5.0.1
 
-  '@uilo/cli-ci@0.1.0':
+  '@uilo/cli-ci@1.0.0':
     dependencies:
-      '@uilo/cli-i18n': 0.1.0
+      '@uilo/cli-i18n': 1.0.0
       commander: 12.1.0
 
-  '@uilo/cli-i18n@0.1.0':
+  '@uilo/cli-i18n@1.0.0':
     dependencies:
-      '@uilo/i18n': 0.1.5
+      '@uilo/i18n': 1.0.0
 
   '@uilo/cli-publish@0.1.2': {}
 
-  '@uilo/i18n@0.1.5':
+  '@uilo/i18n@1.0.0':
     dependencies:
       '@formatjs/icu-messageformat-parser': 2.11.4
       commander: 12.1.0
