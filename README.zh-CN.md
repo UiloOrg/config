@@ -1233,6 +1233,33 @@ README 顶部横幅图片配置。
 | `link?`  | `string`            | `—`    | 链接地址。 |
 | `items?` | `DocsSiteNavItem[]` | `—`    | 子导航项。 |
 
+#### `DocsSiteLlmsLink`
+
+站点 LLM / Agent 资源入口链接。
+
+| 字段           | 类型            | 默认值 | 说明                                                 |
+| -------------- | --------------- | ------ | ---------------------------------------------------- |
+| `title`        | `LocalizedText` | `—`    | 链接标题（本地化）。                                 |
+| `url`          | `string`        | `—`    | 站内逻辑路径（按语言与站点拼成绝对 URL）或绝对 URL。 |
+| `description?` | `LocalizedText` | `—`    | 链接说明（本地化），可选。                           |
+
+#### `DocsSiteLlmsSection`
+
+站点 LLM / Agent 资源入口分组。
+
+| 字段    | 类型                 | 默认值 | 说明                 |
+| ------- | -------------------- | ------ | -------------------- |
+| `title` | `LocalizedText`      | `—`    | 分组标题（本地化）。 |
+| `links` | `DocsSiteLlmsLink[]` | `—`    | 分组下的链接列表。   |
+
+#### `DocsSiteLlmsConfig`
+
+站点级 LLM / Agent 入口配置。
+
+| 字段        | 类型                    | 默认值 | 说明                                                |
+| ----------- | ----------------------- | ------ | --------------------------------------------------- |
+| `sections?` | `DocsSiteLlmsSection[]` | `—`    | 写入 `llms.txt` 与 `llms-full.txt` 顶部的资源分组。 |
+
 #### `DocsSiteConfig`
 
 聚合站点配置：输入条目来源、产物路径与站点导航扩展。
@@ -1256,6 +1283,7 @@ README 顶部横幅图片配置。
 | `plugins?`     | `DocsPluginLike[]`                                                  | `—`    | 站点插件列表。                                                              |
 | `nav?`         | `Record<string, DocsSiteNavItem[]>`                                 | `—`    | 站点导航扩展，按语言追加到 `docs.site.output.nav`。                         |
 | `sidebar?`     | `Record<string, unknown>`                                           | `—`    | 站点侧栏扩展，递归合并进 `docs.site.output.sidebar`（数组追加、对象合并）。 |
+| `llms?`        | `DocsSiteLlmsConfig`                                                | `—`    | 站点级 LLM / Agent 资源入口，写入 llms 索引与全文顶部。                     |
 
 #### `RulesConfigLike`
 

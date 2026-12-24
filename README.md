@@ -1159,6 +1159,27 @@ string | Record<string, string>;
 | `link?`  | `string`            | `—`     | —           |
 | `items?` | `DocsSiteNavItem[]` | `—`     | —           |
 
+#### `DocsSiteLlmsLink`
+
+| Field          | Type            | Default | Description |
+| -------------- | --------------- | ------- | ----------- |
+| `title`        | `LocalizedText` | `—`     | —           |
+| `url`          | `string`        | `—`     | —           |
+| `description?` | `LocalizedText` | `—`     | —           |
+
+#### `DocsSiteLlmsSection`
+
+| Field   | Type                 | Default | Description |
+| ------- | -------------------- | ------- | ----------- |
+| `title` | `LocalizedText`      | `—`     | —           |
+| `links` | `DocsSiteLlmsLink[]` | `—`     | —           |
+
+#### `DocsSiteLlmsConfig`
+
+| Field       | Type                    | Default | Description |
+| ----------- | ----------------------- | ------- | ----------- |
+| `sections?` | `DocsSiteLlmsSection[]` | `—`     | —           |
+
 #### `DocsSiteConfig`
 
 | Field          | Type                                                                | Default | Description |
@@ -1180,6 +1201,7 @@ string | Record<string, string>;
 | `plugins?`     | `DocsPluginLike[]`                                                  | `—`     | —           |
 | `nav?`         | `Record<string, DocsSiteNavItem[]>`                                 | `—`     | —           |
 | `sidebar?`     | `Record<string, unknown>`                                           | `—`     | —           |
+| `llms?`        | `DocsSiteLlmsConfig`                                                | `—`     | —           |
 
 #### `RulesConfigLike`
 

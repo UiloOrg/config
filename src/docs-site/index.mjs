@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { networkInterfaces } from 'node:os';
 
 import { docsSites } from '../docs/index.mjs';
 
@@ -116,38 +115,16 @@ const DEV_SITE_PORTS = {
   runtime: 5175,
 };
 
+const DEV_HOST_PLACEHOLDER = 'uilo-docs-dev.invalid';
+
 const isDocsDev = () => process.env.UILO_DOCS_DEV === '1' || process.argv.includes('dev');
-
-const lanHost = () => {
-  try {
-    const interfaces = Object.values(networkInterfaces()).flat();
-    const address = interfaces.find(
-      (item) =>
-        item &&
-        item.family === 'IPv4' &&
-        !item.internal &&
-        !item.address.startsWith('169.254.'),
-    )?.address;
-    if (address) return address;
-  } catch {
-    // 无网络接口信息时回退本地地址
-  }
-  return '127.0.0.1';
-};
-
-const devHost = () => {
-  const configured = process.env.UILO_DOCS_HOST?.trim();
-  if (!configured) return lanHost();
-  if (configured.includes(':') && !configured.startsWith('[')) return `[${configured}]`;
-  return configured;
-};
 
 const docsDevSiteLink = (siteId, locale = 'en-US') => {
   const site = docsSites[siteId];
   const port = DEV_SITE_PORTS[siteId];
   if (!site || !port) return undefined;
   const prefix = locale && locale !== 'en-US' ? `${locale}/` : '';
-  return `http://${devHost()}:${port}${site.base}${prefix}`;
+  return `http://${DEV_HOST_PLACEHOLDER}:${port}${site.base}${prefix}`;
 };
 
 export const docsSiteLink = (siteId, locale = 'en-US') => {

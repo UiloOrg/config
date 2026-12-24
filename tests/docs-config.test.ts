@@ -184,7 +184,7 @@ test('docs-site nav helpers merge generated navigation and tolerate missing file
   );
 });
 
-test('docsSiteLink uses the configured LAN host and exposes the root site in dev', () => {
+test('docsSiteLink uses a client-resolved dev host and exposes the root site in dev', () => {
   const moduleUrl = new URL('../src/docs-site/index.mjs', import.meta.url).href;
   const script = `
     const { docsSiteLink, docsSiteSwitcher } = await import(${JSON.stringify(moduleUrl)});
@@ -198,7 +198,7 @@ test('docsSiteLink uses the configured LAN host and exposes the root site in dev
   const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
     encoding: 'utf8',
     timeout: 30000,
-    env: { ...process.env, UILO_DOCS_DEV: '1', UILO_DOCS_HOST: '192.168.1.25' },
+    env: { ...process.env, UILO_DOCS_DEV: '1' },
   });
   const data = JSON.parse(output.trim().split('\n').at(-1) ?? '{}') as {
     root: string;
@@ -208,13 +208,11 @@ test('docsSiteLink uses the configured LAN host and exposes the root site in dev
       items: { text: string; items: { text: string; link: string }[] }[];
     };
   };
-  assert.equal(data.root, 'http://192.168.1.25:5176/uilo-stack/');
-  assert.equal(data.rootZh, 'http://192.168.1.25:5176/uilo-stack/zh-CN/');
-  assert.equal(data.kit, 'http://192.168.1.25:6069/kit/');
+  assert.equal(data.root, 'http://uilo-docs-dev.invalid:5176/uilo-stack/');
+  assert.equal(data.rootZh, 'http://uilo-docs-dev.invalid:5176/uilo-stack/zh-CN/');
+  assert.equal(data.kit, 'http://uilo-docs-dev.invalid:6069/kit/');
   const sites = data.switcher.items[0].items;
-  assert.ok(
-    sites.some((item) => item.link === 'http://192.168.1.25:5176/uilo-stack/zh-CN/'),
-  );
+  assert.ok(sites.some((item) => item.link.includes(':5176/uilo-stack/zh-CN/')));
   assert.ok(sites.every((item) => !item.text.includes('运行时') && !item.text.includes('平台能力')));
 });
 
