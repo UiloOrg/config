@@ -13,7 +13,7 @@ export interface RuleSource {
   exclude?: string | string[];
   /** 是否内联命中文件：`true` 全部内联，`string[]` 为 glob / 路径 / 文档 ID 选择器。 @en Inline matched files: `true` inlines all; `string[]` selects by glob, path or document ID. */
   inline?: boolean | string[];
-  /** 项目定制层：`true` 默认对应 `公共规则`，对象可指定非 custom、非 inline 的 source `name`（`target`）；与 `inline` 互斥。 @en Project customization layer: `true` targets `公共规则`; an object may target another non-custom, non-inline source `name`; mutually exclusive with `inline`. */
+  /** 项目定制层：`true` 默认对应 `公共规则`，对象可指定非 custom、非 inline 的 source `name`（`target`）；与 `inline` 互斥。 @en Project customization layer: `true` targets the built-in public-rules source; an object may target another non-custom, non-inline source `name`; mutually exclusive with `inline`. */
   custom?: boolean | { target?: string };
   /** 是否允许缺失（默认源内置使用 true；显式源默认 false 且未匹配报错）。 @en Whether the source may match nothing (built-in defaults use true; explicit sources default false and fail when unmatched). */
   optional?: boolean;

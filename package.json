@@ -1,7 +1,7 @@
 {
   "name": "@uilo/config",
   "version": "1.0.0",
-  "description": "Uilo 工程配置唯一入口：构建/测试、lint、规则域与 composeConfig",
+  "description": "The single entry point for Uilo project configuration: build and test, lint, rule domains and composeConfig",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./src/index.d.ts",
