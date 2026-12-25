@@ -74,7 +74,7 @@ importers:
         version: 22.20.8
       '@uilo/cli-ci':
         specifier: ^1.0.0
-        version: 1.0.0
+        version: 1.0.1
       '@vitejs/plugin-vue':
         specifier: ^5.2.1
         version: 5.2.4(vite@6.4.6(@types/node@22.20.8)(yaml@2.9.1))(vue@3.5.48(typescript@5.9.3))
@@ -995,13 +995,13 @@ packages:
     resolution: {integrity: sha512-e9PamQeZQ8a69fJwJ4jX18GIGFUgnax2uKBVWJlXznN7wJI8crevWDo3hKIDE5Yw9MAwlb7ICG/uV3DAq4EfsQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@uilo/cli-ci@1.0.0':
-    resolution: {integrity: sha512-fhZY0m9ymvtc9v9EtmferpI9aXRBNhYZsenVY0uozrm/2zLEDK8VDGGsp2tafez0KUFq5ZIXvLUQQ6MLq21jyQ==}
+  '@uilo/cli-ci@1.0.1':
+    resolution: {integrity: sha512-J3Asl2Xn66kKuC3WasNv32Elono3S7fJEY4NGRzD2q7fSxeVkMwVtbUOWir3rUSHGDdpWhoRv23nq9wjetfwjw==}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@uilo/cli-i18n@1.0.0':
-    resolution: {integrity: sha512-MkaoNT/nSEk5zwwZ0uNxM8Ifn0IKprWjeHeLNhcm23D40QrYMxd0fwXyOwdY3eJsFBrKJ5WKp6JewJMAl4DmKg==}
+  '@uilo/cli-i18n@1.0.1':
+    resolution: {integrity: sha512-nk5DDpBClpRmHDOufhD+j7UzYE+8NKRxySwbKWMhthSHZXHMNXGIxTd9uuItz5j3FYV5nTaWmeJEeYHJ3G1rXA==}
     engines: {node: '>=24'}
 
   '@uilo/i18n@1.0.0':
@@ -3595,12 +3595,12 @@ snapshots:
       '@typescript-eslint/types': 8.77.0
       eslint-visitor-keys: 5.0.1
 
-  '@uilo/cli-ci@1.0.0':
+  '@uilo/cli-ci@1.0.1':
     dependencies:
-      '@uilo/cli-i18n': 1.0.0
+      '@uilo/cli-i18n': 1.0.1
       commander: 12.1.0
 
-  '@uilo/cli-i18n@1.0.0':
+  '@uilo/cli-i18n@1.0.1':
     dependencies:
       '@uilo/i18n': 1.0.0
 
