@@ -73,8 +73,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "ci": "uilo-ci",
-    "prepare": "simple-git-hooks",
-    "release": "uilo-release"
+    "prepare": "simple-git-hooks"
   },
   "peerDependencies": {
     "@playwright/test": "^1.49.1",
@@ -84,7 +83,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "@uilo/cli-publish": "^0.1.2",
     "@vitejs/plugin-vue": "^5.2.1",
     "eslint": "^9.17.0",
     "prettier": "^3.4.2",
