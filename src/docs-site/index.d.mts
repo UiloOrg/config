@@ -29,6 +29,24 @@ export interface DocsEditLinkOptions {
   text?: DocsLocalizedText;
 }
 
+/** 文档站社交分享配置（Open Graph / Twitter Card）。 */
+export interface DocsShareOptions {
+  /** 分享标题，支持按语言映射；缺省使用页面标题。 */
+  title?: DocsLocalizedText;
+  /** 分享描述，支持按语言映射；缺省使用页面或站点描述。 */
+  description?: DocsLocalizedText;
+  /** 分享图：相对站点 base 的路径或完整 http(s) URL，支持按语言映射。 */
+  image?: DocsLocalizedText;
+  /** 分享图替代文本，支持按语言映射；缺省使用站点标题与描述。 */
+  imageAlt?: DocsLocalizedText;
+  /** 分享图宽度，默认 1200。 */
+  imageWidth?: number;
+  /** 分享图高度，默认 630。 */
+  imageHeight?: number;
+  /** Twitter/X 账号，如 `@uiloorg`。 */
+  twitterSite?: string;
+}
+
 /** 文档站 VitePress 配置选项。 */
 export interface DocsSiteConfigOptions {
   /** 站点标识。 */
@@ -61,6 +79,8 @@ export interface DocsSiteConfigOptions {
   markdown?: Record<string, unknown>;
   /** 追加的源码排除模式。 */
   srcExclude?: string[];
+  /** 社交分享（Open Graph / Twitter Card）配置；false 关闭，true 使用默认值。 */
+  share?: boolean | DocsShareOptions;
   /** 透传给 VitePress 的其它字段。 */
   [key: string]: unknown;
 }
@@ -96,6 +116,19 @@ export interface DocsSiteConfigResult {
  * @param locale 目标语言。 @paramEn locale Target locale.
  */
 export declare const docsSiteLink: (siteId: DocSiteId, locale?: string) => string;
+/**
+ * 把仓库内 Markdown 相对路径转换为站点页面路径（目录索引保留尾部斜杠）。
+ * @en Convert a repository-relative Markdown path to a site page path.
+ * @param relativePath 仓库内 Markdown 相对路径。 @paramEn relativePath Repository-relative Markdown path.
+ */
+export declare const docsPagePath: (relativePath?: string) => string;
+/**
+ * 生成站点页面的绝对地址（含 locale 前缀与 cleanUrls 路径）。
+ * @en Build the absolute URL for a docs page, including locale and cleanUrls path.
+ * @param siteId 站点标识。 @paramEn siteId Site identifier.
+ * @param relativePath 仓库内 Markdown 相对路径。 @paramEn relativePath Repository-relative Markdown path.
+ */
+export declare const docsPageUrl: (siteId: DocSiteId, relativePath?: string) => string;
 /**
  * 合并基础导航与生成的 `docs.site.output.nav`，按语言追加。
  * @en Merge base navigation with generated `docs.site.output.nav`, appending per locale.

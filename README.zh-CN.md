@@ -455,6 +455,35 @@ docsSiteLink(siteId: DocSiteId, locale?: string): string
 
 **返回值**：`string`
 
+#### `docsPagePath`
+
+```ts
+docsPagePath(relativePath?: string): string
+```
+
+把仓库内 Markdown 相对路径转换为站点页面路径（目录索引保留尾部斜杠）。
+
+| 参数            | 类型     | 默认值 | 说明                       |
+| --------------- | -------- | ------ | -------------------------- |
+| `relativePath?` | `string` | —      | 仓库内 Markdown 相对路径。 |
+
+**返回值**：`string`
+
+#### `docsPageUrl`
+
+```ts
+docsPageUrl(siteId: DocSiteId, relativePath?: string): string
+```
+
+生成站点页面的绝对地址（含 locale 前缀与 cleanUrls 路径）。
+
+| 参数            | 类型        | 默认值 | 说明                       |
+| --------------- | ----------- | ------ | -------------------------- |
+| `siteId`        | `DocSiteId` | —      | 站点标识。                 |
+| `relativePath?` | `string`    | —      | 仓库内 Markdown 相对路径。 |
+
+**返回值**：`string`
+
 #### `mergeDocsNav`
 
 ```ts
@@ -921,27 +950,42 @@ string | Record<string, string>;
 | `pattern` | `string`            | `—`    | 仓库编辑地址模板。         |
 | `text?`   | `DocsLocalizedText` | `—`    | 链接文案，支持按语言映射。 |
 
+#### `DocsShareOptions`
+
+文档站社交分享配置（Open Graph / Twitter Card）。
+
+| 字段           | 类型                | 默认值 | 说明                                                             |
+| -------------- | ------------------- | ------ | ---------------------------------------------------------------- |
+| `title?`       | `DocsLocalizedText` | `—`    | 分享标题，支持按语言映射；缺省使用页面标题。                     |
+| `description?` | `DocsLocalizedText` | `—`    | 分享描述，支持按语言映射；缺省使用页面或站点描述。               |
+| `image?`       | `DocsLocalizedText` | `—`    | 分享图：相对站点 base 的路径或完整 http(s) URL，支持按语言映射。 |
+| `imageAlt?`    | `DocsLocalizedText` | `—`    | 分享图替代文本，支持按语言映射；缺省使用站点标题与描述。         |
+| `imageWidth?`  | `number`            | `—`    | 分享图宽度，默认 1200。                                          |
+| `imageHeight?` | `number`            | `—`    | 分享图高度，默认 630。                                           |
+| `twitterSite?` | `string`            | `—`    | Twitter/X 账号，如 `@uiloorg`。                                  |
+
 #### `DocsSiteConfigOptions`
 
 文档站 VitePress 配置选项。
 
-| 字段           | 类型                                                                                | 默认值 | 说明                                       |
-| -------------- | ----------------------------------------------------------------------------------- | ------ | ------------------------------------------ |
-| `siteId`       | `DocSiteId`                                                                         | `—`    | 站点标识。                                 |
-| `title`        | `string`                                                                            | `—`    | 站点标题。                                 |
-| `description?` | `DocsLocalizedText`                                                                 | `—`    | 站点描述，支持按语言映射。                 |
-| `nav?`         | `Record<string, DocsNavItem[]>`                                                     | `—`    | 各语言顶部导航。                           |
-| `sidebar?`     | `Record<string, Record<string, unknown[]>>`                                         | `—`    | 各语言侧栏配置，值按 locale 映射到侧栏键。 |
-| `themeConfig?` | `Record<string, unknown>`                                                           | `—`    | 自定义主题配置覆盖。                       |
-| `locales?`     | `Record<string, Record<string, unknown>>`                                           | `—`    | 各语言 VitePress locale 覆盖。             |
-| `editLink?`    | `DocsEditLinkOptions \| false \| null \| ((locale: string) => DocsEditLinkOptions)` | `—`    | 编辑链接配置；false 关闭。                 |
-| `footer?`      | `DocsLocalizedText \| DocsFooterOptions`                                            | `—`    | 页脚配置。                                 |
-| `logo?`        | `Record<string, unknown>`                                                           | `—`    | 站点 logo 配置。                           |
-| `favicon?`     | `string`                                                                            | `—`    | 相对站点 base 的 favicon 路径。            |
-| `head?`        | `unknown[]`                                                                         | `—`    | 完整自定义 head 配置；提供后覆盖默认值。   |
-| `headExtra?`   | `unknown[]`                                                                         | `—`    | 追加到默认 head 的条目。                   |
-| `markdown?`    | `Record<string, unknown>`                                                           | `—`    | 站点 Markdown 配置覆盖。                   |
-| `srcExclude?`  | `string[]`                                                                          | `—`    | 追加的源码排除模式。                       |
+| 字段           | 类型                                                                                | 默认值 | 说明                                                                     |
+| -------------- | ----------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------ |
+| `siteId`       | `DocSiteId`                                                                         | `—`    | 站点标识。                                                               |
+| `title`        | `string`                                                                            | `—`    | 站点标题。                                                               |
+| `description?` | `DocsLocalizedText`                                                                 | `—`    | 站点描述，支持按语言映射。                                               |
+| `nav?`         | `Record<string, DocsNavItem[]>`                                                     | `—`    | 各语言顶部导航。                                                         |
+| `sidebar?`     | `Record<string, Record<string, unknown[]>>`                                         | `—`    | 各语言侧栏配置，值按 locale 映射到侧栏键。                               |
+| `themeConfig?` | `Record<string, unknown>`                                                           | `—`    | 自定义主题配置覆盖。                                                     |
+| `locales?`     | `Record<string, Record<string, unknown>>`                                           | `—`    | 各语言 VitePress locale 覆盖。                                           |
+| `editLink?`    | `DocsEditLinkOptions \| false \| null \| ((locale: string) => DocsEditLinkOptions)` | `—`    | 编辑链接配置；false 关闭。                                               |
+| `footer?`      | `DocsLocalizedText \| DocsFooterOptions`                                            | `—`    | 页脚配置。                                                               |
+| `logo?`        | `Record<string, unknown>`                                                           | `—`    | 站点 logo 配置。                                                         |
+| `favicon?`     | `string`                                                                            | `—`    | 相对站点 base 的 favicon 路径。                                          |
+| `head?`        | `unknown[]`                                                                         | `—`    | 完整自定义 head 配置；提供后覆盖默认值。                                 |
+| `headExtra?`   | `unknown[]`                                                                         | `—`    | 追加到默认 head 的条目。                                                 |
+| `markdown?`    | `Record<string, unknown>`                                                           | `—`    | 站点 Markdown 配置覆盖。                                                 |
+| `srcExclude?`  | `string[]`                                                                          | `—`    | 追加的源码排除模式。                                                     |
+| `share?`       | `boolean \| DocsShareOptions`                                                       | `—`    | 社交分享（Open Graph / Twitter Card）配置；false 关闭，true 使用默认值。 |
 
 #### `DocsSiteConfigResult`
 

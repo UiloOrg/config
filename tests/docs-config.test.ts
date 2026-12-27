@@ -15,6 +15,8 @@ import {
 } from '../src/docs/index.mjs';
 import {
   defineDocsSiteConfig,
+  docsPagePath,
+  docsPageUrl,
   docsSiteLink,
   mergeDocsNav,
   readDocsNav,
@@ -213,7 +215,9 @@ test('docsSiteLink uses a client-resolved dev host and exposes the root site in 
   assert.equal(data.kit, 'http://uilo-docs-dev.invalid:6069/kit/');
   const sites = data.switcher.items[0].items;
   assert.ok(sites.some((item) => item.link.includes(':5176/uilo-stack/zh-CN/')));
-  assert.ok(sites.every((item) => !item.text.includes('运行时') && !item.text.includes('平台能力')));
+  assert.ok(
+    sites.every((item) => !item.text.includes('运行时') && !item.text.includes('平台能力')),
+  );
 });
 
 test('defineDocsSiteConfig centralizes base, locales, site switcher and sidebar', () => {
@@ -253,6 +257,226 @@ test('defineDocsSiteConfig centralizes base, locales, site switcher and sidebar'
   assert.deepEqual(config.markdown.theme, { light: 'github-dark', dark: 'github-dark' });
   assert.equal(config.markdown.lineNumbers, false);
   assert.deepEqual(config.markdown.languageAlias, { ejs: 'html' });
+});
+
+test('docsPagePath and docsPageUrl map markdown to clean locale URLs', () => {
+  assert.equal(docsPagePath('index.md'), '');
+  assert.equal(docsPagePath('guide/index.md'), 'guide/');
+  assert.equal(docsPagePath('guide/faq.md'), 'guide/faq');
+  assert.equal(docsPagePath('zh-CN/index.md'), 'zh-CN/');
+  assert.equal(docsPagePath('zh-CN/components/button.md'), 'zh-CN/components/button');
+  assert.equal(docsPageUrl('cli', 'index.md'), 'https://uiloorg.github.io/cli/');
+  assert.equal(
+    docsPageUrl('kit', 'zh-CN/guide/index.md'),
+    'https://uiloorg.github.io/kit/zh-CN/guide/',
+  );
+  assert.equal(
+    docsPageUrl('kit', 'components/button.md'),
+    'https://uiloorg.github.io/kit/components/button',
+  );
+  assert.throws(() => docsPageUrl('unknown' as keyof typeof docsSites, 'index.md'), /未知站点/);
+});
+
+const shareContext = (overrides: Record<string, unknown> = {}) => ({
+  page: 'guide/index.md',
+  pageData: { relativePath: 'guide/index.md' },
+  siteData: {
+    lang: 'en-US',
+    title: 'Uilo Kit',
+    description: 'Desktop component library',
+    locales: { root: { lang: 'en-US' }, 'zh-CN': { lang: 'zh-CN' } },
+  },
+  title: 'Guide | Uilo Kit',
+  description: 'Guide description',
+  head: [],
+  ...overrides,
+});
+
+interface ShareConfig {
+  transformHead?: (context: Record<string, unknown>) => Promise<unknown[]>;
+}
+
+const shareTags = (tags: unknown[]) => tags.map((tag) => tag as [string, Record<string, string>]);
+
+const metaContent = (tags: [string, Record<string, string>][], key: string) =>
+  tags.find(([, attrs]) => attrs.property === key || attrs.name === key)?.[1].content;
+
+const metaCount = (tags: [string, Record<string, string>][], key: string) =>
+  tags.filter(([, attrs]) => attrs.property === key || attrs.name === key).length;
+
+test('defineDocsSiteConfig generates Open Graph and Twitter Card tags per page and locale', async () => {
+  const disabled = defineDocsSiteConfig({ siteId: 'kit', title: 'Uilo Kit' });
+  assert.equal((disabled as ShareConfig).transformHead, undefined);
+
+  const config = defineDocsSiteConfig({
+    siteId: 'kit',
+    title: 'Uilo Kit',
+    description: { 'en-US': 'Components EN', 'zh-CN': '组件中文' },
+    share: {
+      image: { 'en-US': 'og-image.png', 'zh-CN': 'zh-CN/og-image.png' },
+      twitterSite: 'uiloorg',
+    },
+  }) as ShareConfig;
+  assert.equal('share' in config, false);
+  assert.equal(typeof config.transformHead, 'function');
+
+  const enTags = shareTags(
+    await config.transformHead!(shareContext({ title: 'Guide | Uilo Kit' })),
+  );
+  const en = new Map(
+    enTags
+      .filter(([tag]) => tag === 'meta' || tag === 'link')
+      .map(([, attrs]) => [
+        attrs.property ?? attrs.name ?? `link:${attrs.rel}`,
+        attrs.content ?? attrs.href,
+      ]),
+  );
+  assert.equal(en.get('link:canonical'), 'https://uiloorg.github.io/kit/guide/');
+  assert.equal(en.get('og:type'), 'website');
+  assert.equal(en.get('og:site_name'), 'Uilo Kit');
+  assert.equal(en.get('og:title'), 'Guide | Uilo Kit');
+  assert.equal(en.get('og:description'), 'Guide description');
+  assert.equal(en.get('og:url'), 'https://uiloorg.github.io/kit/guide/');
+  assert.equal(en.get('og:locale'), 'en_US');
+  assert.equal(en.get('og:locale:alternate'), 'zh_CN');
+  assert.equal(en.get('og:image'), 'https://uiloorg.github.io/kit/og-image.png');
+  assert.equal(en.get('og:image:type'), 'image/png');
+  assert.equal(en.get('og:image:width'), '1200');
+  assert.equal(en.get('og:image:height'), '630');
+  assert.equal(en.get('og:image:alt'), 'Uilo Kit — Desktop component library');
+  assert.equal(en.get('twitter:card'), 'summary_large_image');
+  assert.equal(en.get('twitter:title'), 'Guide | Uilo Kit');
+  assert.equal(en.get('twitter:description'), 'Guide description');
+  assert.equal(en.get('twitter:image'), 'https://uiloorg.github.io/kit/og-image.png');
+  assert.equal(en.get('twitter:image:alt'), 'Uilo Kit — Desktop component library');
+  assert.equal(en.get('twitter:site'), '@uiloorg');
+
+  const zhTags = shareTags(
+    await config.transformHead!(
+      shareContext({
+        page: 'zh-CN/guide/index.md',
+        pageData: { relativePath: 'zh-CN/guide/index.md' },
+        siteData: {
+          lang: 'zh-CN',
+          title: 'Uilo Kit',
+          description: '组件中文',
+          locales: { root: { lang: 'en-US' }, 'zh-CN': { lang: 'zh-CN' } },
+        },
+        title: '指南 | Uilo Kit',
+        description: '指南描述',
+      }),
+    ),
+  );
+  assert.equal(metaContent(zhTags, 'og:locale'), 'zh_CN');
+  assert.equal(metaContent(zhTags, 'og:locale:alternate'), 'en_US');
+  assert.equal(metaContent(zhTags, 'og:url'), 'https://uiloorg.github.io/kit/zh-CN/guide/');
+  assert.equal(metaContent(zhTags, 'og:image'), 'https://uiloorg.github.io/kit/zh-CN/og-image.png');
+
+  const multiLocale = defineDocsSiteConfig({
+    siteId: 'kit',
+    title: 'Uilo Kit',
+    share: true,
+  }) as ShareConfig;
+  const multiTags = shareTags(
+    await multiLocale.transformHead!(
+      shareContext({
+        siteData: {
+          lang: 'en-US',
+          title: 'Uilo Kit',
+          description: 'Components',
+          locales: {
+            root: { lang: 'en-US' },
+            'zh-CN': { lang: 'zh-CN' },
+            'ja-JP': { lang: 'ja-JP' },
+          },
+        },
+      }),
+    ),
+  );
+  const alternates = multiTags.filter(([, attrs]) => attrs.property === 'og:locale:alternate');
+  assert.deepEqual(
+    alternates.map(([, attrs]) => attrs.content),
+    ['zh_CN', 'ja_JP'],
+  );
+
+  const copyConfig = defineDocsSiteConfig({
+    siteId: 'kit',
+    title: 'Uilo Kit',
+    share: {
+      title: { 'en-US': 'Share title', 'zh-CN': '分享标题' },
+      description: { 'en-US': 'Share description', 'zh-CN': '分享描述' },
+      image: 'og-image.png',
+    },
+  }) as ShareConfig;
+  const copyTags = shareTags(await copyConfig.transformHead!(shareContext()));
+  assert.equal(metaContent(copyTags, 'og:title'), 'Share title');
+  assert.equal(metaContent(copyTags, 'og:description'), 'Share description');
+  assert.equal(metaContent(copyTags, 'twitter:title'), 'Share title');
+  assert.equal(metaContent(copyTags, 'twitter:description'), 'Share description');
+  const copyZhTags = shareTags(
+    await copyConfig.transformHead!(
+      shareContext({
+        pageData: { relativePath: 'zh-CN/index.md' },
+        siteData: {
+          lang: 'zh-CN',
+          title: 'Uilo Kit',
+          description: '组件中文',
+          locales: { root: { lang: 'en-US' }, 'zh-CN': { lang: 'zh-CN' } },
+        },
+      }),
+    ),
+  );
+  assert.equal(metaContent(copyZhTags, 'og:title'), '分享标题');
+  assert.equal(metaContent(copyZhTags, 'og:description'), '分享描述');
+});
+
+test('defineDocsSiteConfig share tags skip 404 pages and respect existing or custom head', async () => {
+  const config = defineDocsSiteConfig({
+    siteId: 'cli',
+    title: 'Uilo CLI',
+    share: true,
+  }) as ShareConfig;
+  assert.equal(typeof config.transformHead, 'function');
+
+  const noImage = shareTags(await config.transformHead!(shareContext()));
+  assert.equal(metaContent(noImage, 'twitter:card'), 'summary');
+  assert.equal(metaContent(noImage, 'og:image'), undefined);
+
+  const notFound = await config.transformHead!(
+    shareContext({
+      page: '404.md',
+      pageData: { relativePath: '404.md', isNotFound: true },
+    }),
+  );
+  assert.deepEqual(notFound, []);
+
+  const customConfig = defineDocsSiteConfig({
+    siteId: 'cli',
+    title: 'Uilo CLI',
+    share: { image: 'og-image.png' },
+    transformHead: async () => [['meta', { property: 'og:title', content: 'Custom title' }]],
+  }) as ShareConfig;
+  const tags = shareTags(
+    await customConfig.transformHead!(
+      shareContext({
+        head: [['meta', { property: 'og:description', content: 'Frontmatter description' }]],
+      }),
+    ),
+  );
+  assert.equal(metaContent(tags, 'og:title'), 'Custom title');
+  assert.equal(metaCount(tags, 'og:title'), 1);
+  assert.equal(metaCount(tags, 'og:description'), 0);
+  assert.equal(metaContent(tags, 'twitter:title'), 'Guide | Uilo Kit');
+
+  assert.throws(
+    () =>
+      defineDocsSiteConfig({
+        siteId: 'cli',
+        title: 'Uilo CLI',
+        share: 'yes' as unknown as boolean,
+      }),
+    /share 必须是布尔值或配置对象/,
+  );
 });
 
 test('defineDocsSiteConfig keeps shared code theme when markdown options are overridden', () => {
@@ -815,8 +1039,12 @@ test('validateUiloConfig validates rules.sources configuration', () => {
     ),
   );
   assert.ok(invalid.some((issue) => issue.includes('rules.sources[7].custom 必须是布尔值')));
-  assert.ok(invalid.some((issue) => issue.includes('rules.sources[8].custom.target 必须是非空字符串')));
-  assert.ok(invalid.some((issue) => issue.includes('rules.sources[9].custom.extra 不是支持的字段')));
+  assert.ok(
+    invalid.some((issue) => issue.includes('rules.sources[8].custom.target 必须是非空字符串')),
+  );
+  assert.ok(
+    invalid.some((issue) => issue.includes('rules.sources[9].custom.extra 不是支持的字段')),
+  );
   assert.ok(invalid.some((issue) => issue.includes('rules.sources[10].custom 不能与 inline')));
 
   const notArray = validateUiloConfig({

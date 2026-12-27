@@ -455,6 +455,35 @@ Build the root link for a docs site and locale.
 
 **Returns**: `string`
 
+#### `docsPagePath`
+
+```ts
+docsPagePath(relativePath?: string): string
+```
+
+Convert a repository-relative Markdown path to a site page path.
+
+| Parameter       | Type     | Default | Description                        |
+| --------------- | -------- | ------- | ---------------------------------- |
+| `relativePath?` | `string` | —       | Repository-relative Markdown path. |
+
+**Returns**: `string`
+
+#### `docsPageUrl`
+
+```ts
+docsPageUrl(siteId: DocSiteId, relativePath?: string): string
+```
+
+Build the absolute URL for a docs page, including locale and cleanUrls path.
+
+| Parameter       | Type        | Default | Description                        |
+| --------------- | ----------- | ------- | ---------------------------------- |
+| `siteId`        | `DocSiteId` | —       | Site identifier.                   |
+| `relativePath?` | `string`    | —       | Repository-relative Markdown path. |
+
+**Returns**: `string`
+
 #### `mergeDocsNav`
 
 ```ts
@@ -899,6 +928,18 @@ string | Record<string, string>;
 | `pattern` | `string`            | `—`     | —           |
 | `text?`   | `DocsLocalizedText` | `—`     | —           |
 
+#### `DocsShareOptions`
+
+| Field          | Type                | Default | Description |
+| -------------- | ------------------- | ------- | ----------- |
+| `title?`       | `DocsLocalizedText` | `—`     | —           |
+| `description?` | `DocsLocalizedText` | `—`     | —           |
+| `image?`       | `DocsLocalizedText` | `—`     | —           |
+| `imageAlt?`    | `DocsLocalizedText` | `—`     | —           |
+| `imageWidth?`  | `number`            | `—`     | —           |
+| `imageHeight?` | `number`            | `—`     | —           |
+| `twitterSite?` | `string`            | `—`     | —           |
+
 #### `DocsSiteConfigOptions`
 
 | Field          | Type                                                                                | Default | Description |
@@ -918,6 +959,7 @@ string | Record<string, string>;
 | `headExtra?`   | `unknown[]`                                                                         | `—`     | —           |
 | `markdown?`    | `Record<string, unknown>`                                                           | `—`     | —           |
 | `srcExclude?`  | `string[]`                                                                          | `—`     | —           |
+| `share?`       | `boolean \| DocsShareOptions`                                                       | `—`     | —           |
 
 #### `DocsSiteConfigResult`
 

@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 
 import { docsSites } from '../docs/index.mjs';
 
+import { docsShareTransformHead, normalizeShareOptions } from './share.mjs';
 import { docsCodeTheme } from './theme.mjs';
 
 export { docsSites, siteUrl } from '../docs/index.mjs';
+export { docsPagePath, docsPageUrl } from './share.mjs';
 
 export const mergeDocsNav = (base = {}, generated = {}) => {
   const locales = new Set([...Object.keys(base ?? {}), ...Object.keys(generated ?? {})]);
@@ -196,7 +198,13 @@ const buildHead = (site, favicon, headExtra) => {
     : `${site.base}${String(favicon).replace(/^\//, '')}`;
   return [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: faviconHref }],
-    ['meta', { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no' }],
+    [
+      'meta',
+      {
+        name: 'viewport',
+        content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no',
+      },
+    ],
     ['meta', { name: 'format-detection', content: 'telephone=no, email=no, address=no' }],
     ['meta', { name: 'text-scale', content: 'scale' }],
     ...headExtra,
@@ -303,6 +311,7 @@ const DOCS_SITE_OPTION_KEYS = new Set([
   'headExtra',
   'markdown',
   'srcExclude',
+  'share',
 ]);
 
 const extraOptions = (options) =>
@@ -311,7 +320,8 @@ const extraOptions = (options) =>
 export const defineDocsSiteConfig = (options = {}) => {
   const context = contextOf(options);
   const localeDefaults = localeDefaultsFor(context);
-  return {
+  const share = normalizeShareOptions(options.share);
+  const config = {
     lang: 'en-US',
     title: context.title,
     description: localizedText(context.description, 'en-US'),
@@ -324,4 +334,8 @@ export const defineDocsSiteConfig = (options = {}) => {
     locales: mergeLocales(localeDefaults, context.locales),
     ...extraOptions(options),
   };
+  if (share) {
+    config.transformHead = docsShareTransformHead(context.site, share, options.transformHead);
+  }
+  return config;
 };
