@@ -929,7 +929,7 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 文档站本地化文本。
 
 ```ts
-string | Record<string, string>;
+string | (Record<string, string>);
 ```
 
 #### `DocsFooterOptions`
@@ -1040,7 +1040,7 @@ string | string[]
 多语言路径配置：路径/glob 或按语言分别配置的对象。
 
 ```ts
-PathPattern | Record<string, PathPattern>;
+PathPattern | (Record<string, PathPattern>);
 ```
 
 #### `LocalizedOutputPaths`
@@ -1048,7 +1048,7 @@ PathPattern | Record<string, PathPattern>;
 输出路径配置：单个字符串（可含 `{locale}`）或按语言配置的文件路径。
 
 ```ts
-string | Record<string, string>;
+string | (Record<string, string>);
 ```
 
 #### `DocsPackageInput`
