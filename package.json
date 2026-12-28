@@ -72,8 +72,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "ci": "uilo-ci",
-    "prepare": "simple-git-hooks"
+    "ci": "uilo-ci"
   },
   "peerDependencies": {
     "@playwright/test": "^1.49.1",

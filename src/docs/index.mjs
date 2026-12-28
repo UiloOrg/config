@@ -357,12 +357,7 @@ const validatePackage = (pkg, issues) => {
   if (pkg.siteId && !DOC_SITE_IDS.includes(pkg.siteId)) {
     issues.push(`docs.package.siteId 必须是 ${DOC_SITE_IDS.join(' | ')}`);
   }
-  validateStringFields(
-    pkg,
-    ['name', 'slug', 'sitePath', 'repository'],
-    'docs.package',
-    issues,
-  );
+  validateStringFields(pkg, ['name', 'slug', 'sitePath', 'repository'], 'docs.package', issues);
   if (
     pkg.repository !== undefined &&
     (typeof pkg.repository !== 'string' || !/^https?:\/\//.test(pkg.repository.trim()))
@@ -749,10 +744,7 @@ const validateCustomObject = (value, label, issues) => {
   for (const key of Object.keys(value)) {
     if (key !== 'target') issues.push(`${label}.${key} 不是支持的字段（仅支持 target）`);
   }
-  if (
-    value.target !== undefined &&
-    (typeof value.target !== 'string' || !value.target.trim())
-  ) {
+  if (value.target !== undefined && (typeof value.target !== 'string' || !value.target.trim())) {
     issues.push(`${label}.target 必须是非空字符串`);
   }
 };

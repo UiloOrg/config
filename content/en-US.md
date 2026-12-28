@@ -123,7 +123,7 @@ docs/agents.project.custom/<topic>.md           # project-rule overrides (target
 ```md
 ---
 name: core-security-custom
-description: "<customization marker>Use when changing security baselines, authentication or secret storage."
+description: '<customization marker>Use when changing security baselines, authentication or secret storage.'
 ---
 ```
 
