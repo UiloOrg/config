@@ -11,6 +11,10 @@ const DEFAULT_EXCLUDES = [
 export const defaultRules = {
   always: [],
   outputs: ['AGENTS.md'],
+  limit: 16384,
+  totalLimit: 32768,
+  indexLimit: 120,
+  purity: false,
   sources: [
     { name: '项目说明', glob: 'AGENTS.project.md', inline: true, optional: true },
     {
@@ -58,12 +62,70 @@ export const defaultRules = {
       inline: false,
       optional: true,
     },
+    {
+      name: '项目参考',
+      desc: '核对当前实现、接口、架构与清单时使用（非规则）',
+      glob: 'docs/reference/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      kind: 'reference',
+      index: 'docs/reference/index.md',
+      optional: true,
+    },
+    {
+      name: '操作手册',
+      desc: '执行发布、迁移、运维等操作流程时使用（非规则）',
+      glob: 'docs/runbooks/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      kind: 'runbook',
+      index: 'docs/runbooks/index.md',
+      optional: true,
+    },
+    {
+      name: '项目记录',
+      desc: '仅查看进度、就绪度、缺口与状态时使用（非规则，执行前需核实）',
+      glob: 'docs/records/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      kind: 'record',
+      index: 'docs/records/index.md',
+      optional: true,
+    },
+    {
+      name: '本地参考',
+      desc: '核对仅与本机设备或环境相关的路径、配置、实现与清单时使用（非规则，本机）',
+      glob: 'docs/reference.local/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      kind: 'reference',
+      index: 'docs/reference.local/index.md',
+      optional: true,
+    },
+    {
+      name: '本地手册',
+      desc: '执行仅与本机设备或环境相关的安装、运维等操作流程时使用（非规则，本机）',
+      glob: 'docs/runbooks.local/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      kind: 'runbook',
+      index: 'docs/runbooks.local/index.md',
+      optional: true,
+    },
+    {
+      name: '本地记录',
+      desc: '仅查看本机设备或环境专属的进度、缺口与状态时使用（非规则，本机，执行前需核实）',
+      glob: 'docs/records.local/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      kind: 'record',
+      index: 'docs/records.local/index.md',
+      optional: true,
+    },
   ],
 };
 
 export const defaultRulesRepo = {
   always: [],
   outputs: ['AGENTS.md'],
+  limit: 16384,
+  totalLimit: 32768,
+  indexLimit: 120,
+  purity: false,
   sources: [
     {
       name: '公共规则',

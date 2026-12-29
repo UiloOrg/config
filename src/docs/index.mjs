@@ -763,23 +763,80 @@ const validateCustomField = (value, label, issues, inline) => {
   validateCustomObject(value, label, issues);
 };
 
-const validateSourceItem = (item, prefix, issues) => {
-  if (!item || typeof item !== 'object' || Array.isArray(item)) {
-    issues.push(`${prefix} 必须是 { name, desc?, glob, exclude?, inline?, custom? } 对象`);
+const RULE_SOURCE_KINDS = ['rule', 'reference', 'runbook', 'record'];
+
+const isInvalidRuleIndexPath = (value) =>
+  value.startsWith('/') ||
+  /^[A-Za-z]:/.test(value) ||
+  value.split('/').includes('..') ||
+  /[*?[\]{}]/.test(value);
+
+const validateSourceIndex = (index, prefix, issues) => {
+  if (index === undefined) return;
+  if (typeof index !== 'string' || !index.trim()) {
+    issues.push(`${prefix}.index 必须是非空相对路径字符串`);
+    return;
+  }
+  const normalized = index.replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!normalized.endsWith('.md') || isInvalidRuleIndexPath(normalized)) {
+    issues.push(`${prefix}.index 必须是仓库内 .md 相对路径（不含通配符/..）`);
+  }
+};
+
+const validateSourceKind = (value, prefix, issues) => {
+  if (value === undefined) return 'rule';
+  if (typeof value !== 'string' || !RULE_SOURCE_KINDS.includes(value)) {
+    issues.push(`${prefix}.kind 只支持 ${RULE_SOURCE_KINDS.join('、')}`);
     return null;
   }
+  return value;
+};
+
+const validateSourceBasics = (item, prefix, issues) => {
   const name = typeof item.name === 'string' ? item.name.trim() : '';
   if (!name) issues.push(`${prefix}.name 必须是非空字符串`);
   if (item.desc !== undefined && (typeof item.desc !== 'string' || !item.desc.trim())) {
     issues.push(`${prefix}.desc 必须是非空字符串`);
   }
+  if (item.optional !== undefined && typeof item.optional !== 'boolean') {
+    issues.push(`${prefix}.optional 必须是布尔值`);
+  }
+  return name;
+};
+
+const validateNonRuleSource = (item, kind, prefix, issues) => {
+  if (kind === null) return;
+  if (kind === 'rule') {
+    if (item.index !== undefined) issues.push(`${prefix}.index 仅非规则源可用`);
+    return;
+  }
+  if (!item.desc || typeof item.desc !== 'string' || !item.desc.trim()) {
+    issues.push(`${prefix}.desc 非规则源必须提供触发说明`);
+  }
+  if (!item.index) issues.push(`${prefix}.index 非规则源必须提供生成索引路径`);
+  if (item.inline !== undefined && item.inline !== false) {
+    issues.push(`${prefix}.inline 仅规则源可用`);
+  }
+  if (item.custom !== undefined && item.custom !== false) {
+    issues.push(`${prefix}.custom 仅规则源可用`);
+  }
+};
+
+const validateSourceItem = (item, prefix, issues) => {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    issues.push(
+      `${prefix} 必须是 { name, desc?, glob, exclude?, inline?, custom?, optional?, kind?, index? } 对象`,
+    );
+    return null;
+  }
+  const name = validateSourceBasics(item, prefix, issues);
+  const kind = validateSourceKind(item.kind, prefix, issues);
+  validateSourceIndex(item.index, prefix, issues);
   validateRulePatternField(item.glob, `${prefix}.glob`, issues, { required: true });
   validateRulePatternField(item.exclude, `${prefix}.exclude`, issues, { required: false });
   validateInlineField(item.inline, `${prefix}.inline`, issues);
   validateCustomField(item.custom, `${prefix}.custom`, issues, item.inline);
-  if (item.optional !== undefined && typeof item.optional !== 'boolean') {
-    issues.push(`${prefix}.optional 必须是布尔值`);
-  }
+  validateNonRuleSource(item, kind, prefix, issues);
   return name || null;
 };
 
@@ -820,7 +877,27 @@ const validateRulesLimit = (limit, issues) => {
   }
 };
 
-const RULE_CONFIG_KEYS = new Set(['always', 'outputs', 'sources', 'limit']);
+const RULE_CONFIG_KEYS = new Set([
+  'always',
+  'outputs',
+  'sources',
+  'limit',
+  'totalLimit',
+  'indexLimit',
+  'purity',
+]);
+
+const validateRulesBudgets = (rules, issues) => {
+  if (rules.totalLimit !== undefined && (!Number.isInteger(rules.totalLimit) || rules.totalLimit <= 0)) {
+    issues.push('rules.totalLimit 必须是正整数（字节）');
+  }
+  if (rules.indexLimit !== undefined && (!Number.isInteger(rules.indexLimit) || rules.indexLimit <= 0)) {
+    issues.push('rules.indexLimit 必须是正整数');
+  }
+  if (rules.purity !== undefined && typeof rules.purity !== 'boolean') {
+    issues.push('rules.purity 必须是布尔值');
+  }
+};
 
 const validateRules = (rules, issues) => {
   if (!rules || typeof rules !== 'object' || Array.isArray(rules)) {
@@ -831,6 +908,7 @@ const validateRules = (rules, issues) => {
     if (!RULE_CONFIG_KEYS.has(key)) issues.push(`rules.${key} 不支持`);
   }
   validateRulesLimit(rules.limit, issues);
+  validateRulesBudgets(rules, issues);
   validateSources(rules.sources, issues);
   validateRulesOutputs(rules.outputs, issues);
 };

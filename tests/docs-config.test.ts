@@ -938,6 +938,12 @@ test('composeConfig customizes defaultRules without mutating the base', () => {
       '项目规则',
       '项目规则定制',
       '本地说明',
+      '项目参考',
+      '操作手册',
+      '项目记录',
+      '本地参考',
+      '本地手册',
+      '本地记录',
       '项目 Skill',
     ],
   );
@@ -954,6 +960,31 @@ test('composeConfig customizes defaultRules without mutating the base', () => {
     false,
   );
   assert.equal(defaultRulesRepo.sources[0].glob, '**/*.md');
+  assert.equal(defaultRulesRepo.sources.length, 1);
+  assert.equal(defaultRules.limit, 16384);
+  assert.equal(defaultRules.totalLimit, 32768);
+  assert.equal(defaultRules.indexLimit, 120);
+  assert.equal(defaultRules.purity, false);
+  assert.equal(defaultRulesRepo.totalLimit, 32768);
+  assert.deepEqual(
+    defaultRules.sources
+      .filter((source) => source.kind)
+      .map((source) => [source.name, source.kind, source.glob, source.index, source.optional]),
+    [
+      ['项目参考', 'reference', 'docs/reference/**/*.md', 'docs/reference/index.md', true],
+      ['操作手册', 'runbook', 'docs/runbooks/**/*.md', 'docs/runbooks/index.md', true],
+      ['项目记录', 'record', 'docs/records/**/*.md', 'docs/records/index.md', true],
+      [
+        '本地参考',
+        'reference',
+        'docs/reference.local/**/*.md',
+        'docs/reference.local/index.md',
+        true,
+      ],
+      ['本地手册', 'runbook', 'docs/runbooks.local/**/*.md', 'docs/runbooks.local/index.md', true],
+      ['本地记录', 'record', 'docs/records.local/**/*.md', 'docs/records.local/index.md', true],
+    ],
+  );
 });
 
 test('validateUiloConfig validates rules.sources configuration', () => {
@@ -1060,6 +1091,76 @@ test('validateUiloConfig validates rules.sources configuration', () => {
       `expected invalid limit: ${String(limit)}`,
     );
   }
+
+  assert.deepEqual(
+    validateUiloConfig({
+      rules: {
+        always: [],
+        limit: 16384,
+        totalLimit: 32768,
+        indexLimit: 120,
+        purity: false,
+        sources: [
+          {
+            name: '项目参考',
+            desc: '核对当前实现时使用（非规则）',
+            glob: 'docs/reference/**/*.md',
+            kind: 'reference',
+            index: '.kilo/generated/reference-index.md',
+            optional: true,
+          },
+          {
+            name: '项目记录',
+            desc: '仅查看状态时使用（非规则）',
+            glob: 'docs/records/**/*.md',
+            kind: 'record',
+            index: '.kilo/generated/records-index.md',
+          },
+        ],
+      },
+    }),
+    [],
+  );
+  const badRules = validateUiloConfig({
+    rules: {
+      always: [],
+      totalLimit: 0,
+      indexLimit: 1.5,
+      purity: 'yes',
+      sources: [
+        { name: '缺说明', glob: 'docs/reference/**/*.md', kind: 'reference', index: '.kilo/a.md' },
+        { name: '缺索引', glob: 'docs/reference/**/*.md', kind: 'reference', desc: '说明' },
+        {
+          name: '坏索引',
+          glob: 'docs/reference/**/*.md',
+          kind: 'reference',
+          desc: '说明',
+          index: '../a.md',
+        },
+        {
+          name: '非规则inline',
+          glob: 'docs/reference/**/*.md',
+          kind: 'reference',
+          desc: '说明',
+          index: '.kilo/a.md',
+          inline: true,
+        },
+        {
+          name: '规则带索引',
+          glob: 'docs/agents/**/*.md',
+          index: '.kilo/a.md',
+        },
+      ],
+    },
+  });
+  assert.ok(badRules.some((issue) => issue.includes('rules.totalLimit 必须是正整数（字节）')));
+  assert.ok(badRules.some((issue) => issue.includes('rules.indexLimit 必须是正整数')));
+  assert.ok(badRules.some((issue) => issue.includes('rules.purity 必须是布尔值')));
+  assert.ok(badRules.some((issue) => issue.includes('非规则源必须提供触发说明')));
+  assert.ok(badRules.some((issue) => issue.includes('非规则源必须提供生成索引路径')));
+  assert.ok(badRules.some((issue) => issue.includes('index 必须是仓库内 .md 相对路径')));
+  assert.ok(badRules.some((issue) => issue.includes('inline 仅规则源可用')));
+  assert.ok(badRules.some((issue) => issue.includes('index 仅非规则源可用')));
 
   const unsupported = validateUiloConfig({
     rules: { always: [], resident: ['security/安全基线'], skills: [] },

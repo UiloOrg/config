@@ -1,6 +1,9 @@
 /** 规则文档输出目标。 @en Supported rule document output targets. */
 export type RuleDocumentTarget = 'AGENTS.md' | 'CLAUDE.md';
 
+/** 文档源类型：rule 进入规则索引；其余进入独立生成索引与入口指针。 @en Document source kind: rule enters rule index; others get generated indexes. */
+export type RuleSourceKind = 'rule' | 'reference' | 'runbook' | 'record';
+
 /** 文档源配置。 @en Document source configuration. */
 export interface RuleSource {
   /** 分组名，全局唯一。 @en Unique group name. */
@@ -17,6 +20,10 @@ export interface RuleSource {
   custom?: boolean | { target?: string };
   /** 是否允许缺失（默认源内置使用 true；显式源默认 false 且未匹配报错）。 @en Whether the source may match nothing (built-in defaults use true; explicit sources default false and fail when unmatched). */
   optional?: boolean;
+  /** 源类型；省略为 rule。非 rule 源不进入规则索引，需提供 desc 与 index。 @en Source kind; defaults to rule. Non-rule sources require desc and index. */
+  kind?: RuleSourceKind;
+  /** 非 rule 源生成的独立索引路径（仓库内 .md 相对路径；生成索引自动排除出扫描）。 @en Generated index path for non-rule sources (repo-relative .md); generated indexes are excluded from scanning. */
+  index?: string;
 }
 
 /** 规则域配置：必读选择器、输出目标与文档源。 @en Rules config: required-reading selectors, output targets and document sources. */
@@ -25,6 +32,12 @@ export interface RulesConfig {
   always: string[];
   /** 规则文档正文预算（UTF-8 字节），省略默认 16384；只统计生成说明、必读门禁与 inline 正文；按需索引不计入但仍随入口占上下文。 @en Rule document body budget in UTF-8 bytes; defaults to 16384; covers the build note, required-reading gate, and inline bodies only; the on-demand index is excluded but still consumes context with the entry. */
   limit?: number;
+  /** 生成规则文档总大小预算（UTF-8 字节，含索引/非规则入口），省略默认 32768。 @en Total generated rule document budget (bytes, includes index/entry), defaults to 32768. */
+  totalLimit?: number;
+  /** 规则按需索引条目数上限，省略默认 120。 @en Max rule index entries, defaults to 120. */
+  indexLimit?: number;
+  /** 是否校验规则文档不含状态/记录性标记（当前实现/已实施/待实现/待办/未接入/人工占位/日期/最后更新），省略默认 false。 @en Whether to reject record/status markers in rule documents; defaults to false. */
+  purity?: boolean;
   /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 @en Rule documents to build; defaults to `['AGENTS.md']`. */
   outputs?: RuleDocumentTarget[];
   /** 文档源；省略时使用内置默认源。 @en Document sources; built-in defaults when omitted. */
