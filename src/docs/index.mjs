@@ -888,10 +888,16 @@ const RULE_CONFIG_KEYS = new Set([
 ]);
 
 const validateRulesBudgets = (rules, issues) => {
-  if (rules.totalLimit !== undefined && (!Number.isInteger(rules.totalLimit) || rules.totalLimit <= 0)) {
+  if (
+    rules.totalLimit !== undefined &&
+    (!Number.isInteger(rules.totalLimit) || rules.totalLimit <= 0)
+  ) {
     issues.push('rules.totalLimit 必须是正整数（字节）');
   }
-  if (rules.indexLimit !== undefined && (!Number.isInteger(rules.indexLimit) || rules.indexLimit <= 0)) {
+  if (
+    rules.indexLimit !== undefined &&
+    (!Number.isInteger(rules.indexLimit) || rules.indexLimit <= 0)
+  ) {
     issues.push('rules.indexLimit 必须是正整数');
   }
   if (rules.purity !== undefined && typeof rules.purity !== 'boolean') {
