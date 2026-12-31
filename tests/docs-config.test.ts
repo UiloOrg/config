@@ -45,7 +45,7 @@ test('loads uilo.config.mjs and keeps docs configuration', async () => {
   await writeFile(
     join(root, 'uilo.config.mjs'),
     `export default {
-      rules: { always: ['core/规则体系'] },
+      rules: { always: ['core/document-system'] },
       docs: {
         package: { kind: 'component', name: 'UDemo', siteId: 'kit', sitePath: 'components/demo' },
       },
@@ -57,14 +57,14 @@ test('loads uilo.config.mjs and keeps docs configuration', async () => {
 
   assert.equal(loaded.error, null);
   assert.equal(loaded.config.docs?.package?.kind, 'component');
-  assert.equal(loaded.config.rules?.always[0], 'core/规则体系');
+  assert.equal(loaded.config.rules?.always[0], 'core/document-system');
 });
 
 test('ignores legacy rules.config files', async () => {
   const root = await tempRoot();
   await writeFile(
     join(root, 'rules.config.mjs'),
-    "export default { always: ['frontend/组件规范'] };\n",
+    "export default { always: ['frontend/component'] };\n",
   );
 
   const loaded = loadUiloConfig(root);
@@ -909,7 +909,7 @@ test('validateUiloConfig validates rules outputs targets', () => {
 
 test('composeConfig customizes defaultRules without mutating the base', () => {
   const custom = composeConfig(defaultRules, {
-    always: ['core/规则体系'],
+    always: ['core/document-system'],
     sources: ops(
       removeBy('name', '本地规则'),
       map((source: (typeof defaultRules.sources)[number]) =>
@@ -944,16 +944,26 @@ test('composeConfig customizes defaultRules without mutating the base', () => {
       '本地参考',
       '本地手册',
       '本地记录',
+      '归档',
       '项目 Skill',
     ],
   );
   assert.equal(custom.sources[1].desc, '按 description 判断后读取全文。');
   assert.ok(custom.sources[1].exclude?.includes('docs/agents/draft/**'));
+  assert.equal(defaultRules.sources[0].name, '项目说明');
+  assert.equal(defaultRules.sources[1].name, '公共规则');
+  assert.deepEqual(defaultRules.sources[1].inline, ['core/task-execution', 'core/knowledge-capture']);
+  assert.equal(defaultRules.sources[1].optional, true);
+  assert.equal(
+    defaultRules.sources[1].exclude?.some((pattern) => pattern.includes('core/task-execution')),
+    false,
+  );
   assert.equal(defaultRules.sources[2].name, '项目定制');
   assert.equal(defaultRules.sources[2].custom, true);
   assert.ok(defaultRules.sources[2].exclude?.includes('docs/agents.custom/private/**'));
   assert.equal(defaultRules.sources[3].name, '私有规则');
   assert.equal(defaultRules.sources[5].name, '项目规则定制');
+  assert.equal(defaultRules.sources[14].name, '归档');
   assert.deepEqual(validateUiloConfig({ rules: custom }), []);
   assert.equal(
     defaultRules.sources.some((source) => source.name === '项目 Skill'),
@@ -965,24 +975,21 @@ test('composeConfig customizes defaultRules without mutating the base', () => {
   assert.equal(defaultRules.totalLimit, 32768);
   assert.equal(defaultRules.indexLimit, 120);
   assert.equal(defaultRules.purity, false);
+  assert.equal(defaultRules.minimalBootstrap, true);
+  assert.equal(defaultRulesRepo.minimalBootstrap, true);
   assert.equal(defaultRulesRepo.totalLimit, 32768);
   assert.deepEqual(
     defaultRules.sources
-      .filter((source) => source.kind)
-      .map((source) => [source.name, source.kind, source.glob, source.index, source.optional]),
+      .filter((source) => source.index)
+      .map((source) => [source.name, source.glob, source.index, source.optional]),
     [
-      ['项目参考', 'reference', 'docs/reference/**/*.md', 'docs/reference/index.md', true],
-      ['操作手册', 'runbook', 'docs/runbooks/**/*.md', 'docs/runbooks/index.md', true],
-      ['项目记录', 'record', 'docs/records/**/*.md', 'docs/records/index.md', true],
-      [
-        '本地参考',
-        'reference',
-        'docs/reference.local/**/*.md',
-        'docs/reference.local/index.md',
-        true,
-      ],
-      ['本地手册', 'runbook', 'docs/runbooks.local/**/*.md', 'docs/runbooks.local/index.md', true],
-      ['本地记录', 'record', 'docs/records.local/**/*.md', 'docs/records.local/index.md', true],
+      ['项目参考', 'docs/reference/**/*.md', 'docs/reference/index.md', true],
+      ['操作手册', 'docs/runbooks/**/*.md', 'docs/runbooks/index.md', true],
+      ['项目记录', 'docs/records/**/*.md', 'docs/records/index.md', true],
+      ['本地参考', 'docs/reference.local/**/*.md', 'docs/reference.local/index.md', true],
+      ['本地手册', 'docs/runbooks.local/**/*.md', 'docs/runbooks.local/index.md', true],
+      ['本地记录', 'docs/records.local/**/*.md', 'docs/records.local/index.md', true],
+      ['归档', 'docs/archive/**/*.md', 'docs/archive/index.md', true],
     ],
   );
 });
@@ -1016,8 +1023,8 @@ test('validateUiloConfig validates rules.sources configuration', () => {
             name: '部分内联',
             glob: 'docs/agents/*/*.md',
             inline: [
-              'security/安全基线',
-              'docs/agents/core/规则体系.md',
+              'security/baseline',
+              'docs/agents/core/document-system.md',
               'docs/agents/testing/*.md',
             ],
           },
@@ -1105,7 +1112,6 @@ test('validateUiloConfig validates rules.sources configuration', () => {
             name: '项目参考',
             desc: '核对当前实现时使用（非规则）',
             glob: 'docs/reference/**/*.md',
-            kind: 'reference',
             index: '.kilo/generated/reference-index.md',
             optional: true,
           },
@@ -1113,7 +1119,6 @@ test('validateUiloConfig validates rules.sources configuration', () => {
             name: '项目记录',
             desc: '仅查看状态时使用（非规则）',
             glob: 'docs/records/**/*.md',
-            kind: 'record',
             index: '.kilo/generated/records-index.md',
           },
         ],
@@ -1128,27 +1133,25 @@ test('validateUiloConfig validates rules.sources configuration', () => {
       indexLimit: 1.5,
       purity: 'yes',
       sources: [
-        { name: '缺说明', glob: 'docs/reference/**/*.md', kind: 'reference', index: '.kilo/a.md' },
-        { name: '缺索引', glob: 'docs/reference/**/*.md', kind: 'reference', desc: '说明' },
+        { name: '缺说明', glob: 'docs/reference/**/*.md', index: '.kilo/a.md' },
+        { name: '缺索引', glob: 'docs/reference/**/*.md', desc: '说明' },
         {
           name: '坏索引',
           glob: 'docs/reference/**/*.md',
-          kind: 'reference',
           desc: '说明',
           index: '../a.md',
         },
         {
           name: '非规则inline',
           glob: 'docs/reference/**/*.md',
-          kind: 'reference',
           desc: '说明',
           index: '.kilo/a.md',
           inline: true,
         },
         {
-          name: '规则带索引',
+          name: '规则用kind',
           glob: 'docs/agents/**/*.md',
-          index: '.kilo/a.md',
+          kind: 'rule',
         },
       ],
     },
@@ -1156,14 +1159,14 @@ test('validateUiloConfig validates rules.sources configuration', () => {
   assert.ok(badRules.some((issue) => issue.includes('rules.totalLimit 必须是正整数（字节）')));
   assert.ok(badRules.some((issue) => issue.includes('rules.indexLimit 必须是正整数')));
   assert.ok(badRules.some((issue) => issue.includes('rules.purity 必须是布尔值')));
-  assert.ok(badRules.some((issue) => issue.includes('非规则源必须提供触发说明')));
-  assert.ok(badRules.some((issue) => issue.includes('非规则源必须提供生成索引路径')));
+  assert.ok(badRules.some((issue) => issue.includes('外置索引文档源必须提供触发说明')));
+  assert.ok(badRules.some((issue) => issue.includes('kind 已移除')));
   assert.ok(badRules.some((issue) => issue.includes('index 必须是仓库内 .md 相对路径')));
-  assert.ok(badRules.some((issue) => issue.includes('inline 仅规则源可用')));
-  assert.ok(badRules.some((issue) => issue.includes('index 仅非规则源可用')));
+  assert.ok(badRules.some((issue) => issue.includes('inline 仅内嵌索引规则源可用')));
+  assert.ok(badRules.some((issue) => issue.includes('kind 已移除')));
 
   const unsupported = validateUiloConfig({
-    rules: { always: [], resident: ['security/安全基线'], skills: [] },
+    rules: { always: [], resident: ['security/baseline'], skills: [] },
   });
   assert.ok(unsupported.some((issue) => issue.includes('rules.resident 不支持')));
   assert.ok(unsupported.some((issue) => issue.includes('rules.skills 不支持')));

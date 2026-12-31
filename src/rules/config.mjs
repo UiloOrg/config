@@ -15,13 +15,14 @@ export const defaultRules = {
   totalLimit: 32768,
   indexLimit: 120,
   purity: false,
+  minimalBootstrap: true,
   sources: [
     { name: '项目说明', glob: 'AGENTS.project.md', inline: true, optional: true },
     {
       name: '公共规则',
       glob: 'docs/agents/**/*.md',
       exclude: DEFAULT_EXCLUDES,
-      inline: false,
+      inline: ['core/task-execution', 'core/knowledge-capture'],
       optional: true,
     },
     {
@@ -67,7 +68,6 @@ export const defaultRules = {
       desc: '核对当前实现、接口、架构与清单时使用（非规则）',
       glob: 'docs/reference/**/*.md',
       exclude: DEFAULT_EXCLUDES,
-      kind: 'reference',
       index: 'docs/reference/index.md',
       optional: true,
     },
@@ -76,7 +76,6 @@ export const defaultRules = {
       desc: '执行发布、迁移、运维等操作流程时使用（非规则）',
       glob: 'docs/runbooks/**/*.md',
       exclude: DEFAULT_EXCLUDES,
-      kind: 'runbook',
       index: 'docs/runbooks/index.md',
       optional: true,
     },
@@ -85,7 +84,6 @@ export const defaultRules = {
       desc: '仅查看进度、就绪度、缺口与状态时使用（非规则，执行前需核实）',
       glob: 'docs/records/**/*.md',
       exclude: DEFAULT_EXCLUDES,
-      kind: 'record',
       index: 'docs/records/index.md',
       optional: true,
     },
@@ -94,7 +92,6 @@ export const defaultRules = {
       desc: '核对仅与本机设备或环境相关的路径、配置、实现与清单时使用（非规则，本机）',
       glob: 'docs/reference.local/**/*.md',
       exclude: DEFAULT_EXCLUDES,
-      kind: 'reference',
       index: 'docs/reference.local/index.md',
       optional: true,
     },
@@ -103,7 +100,6 @@ export const defaultRules = {
       desc: '执行仅与本机设备或环境相关的安装、运维等操作流程时使用（非规则，本机）',
       glob: 'docs/runbooks.local/**/*.md',
       exclude: DEFAULT_EXCLUDES,
-      kind: 'runbook',
       index: 'docs/runbooks.local/index.md',
       optional: true,
     },
@@ -112,8 +108,15 @@ export const defaultRules = {
       desc: '仅查看本机设备或环境专属的进度、缺口与状态时使用（非规则，本机，执行前需核实）',
       glob: 'docs/records.local/**/*.md',
       exclude: DEFAULT_EXCLUDES,
-      kind: 'record',
       index: 'docs/records.local/index.md',
+      optional: true,
+    },
+    {
+      name: '归档',
+      desc: '追溯已完成或被替代的历史方案、评审、调研与记录时使用（非规则，历史归档）',
+      glob: 'docs/archive/**/*.md',
+      exclude: DEFAULT_EXCLUDES,
+      index: 'docs/archive/index.md',
       optional: true,
     },
   ],
@@ -126,6 +129,7 @@ export const defaultRulesRepo = {
   totalLimit: 32768,
   indexLimit: 120,
   purity: false,
+  minimalBootstrap: true,
   sources: [
     {
       name: '公共规则',
@@ -145,31 +149,31 @@ export const defaultRulesRepo = {
 };
 
 export const root = {
-  always: ['core/规则体系'],
+  always: ['core/document-system'],
 };
 
 export const component = {
-  always: ['frontend/组件规范', 'frontend/前端样式规范'],
+  always: ['frontend/component', 'frontend/style'],
 };
 
 export const functions = {
-  always: ['core/函数拆分规范', 'core/版本与兼容'],
+  always: ['engineering/function-split', 'engineering/versioning'],
 };
 
 export const cli = {
-  always: ['release/发布与更新', 'testing/发布前必测'],
+  always: ['release/publish', 'testing/pre-release'],
 };
 
 export const hub = {
-  always: ['identity/身份与权限', 'security/安全基线'],
+  always: ['identity/permissions', 'security/baseline'],
 };
 
 export const shell = {
-  always: ['security/安全基线', 'desktop/桌面壳'],
+  always: ['security/baseline', 'desktop/shell'],
 };
 
 export const platform = {
-  always: ['core/版本与兼容', 'security/数据与隐私'],
+  always: ['engineering/versioning', 'security/privacy'],
 };
 
 export const aggregator = {

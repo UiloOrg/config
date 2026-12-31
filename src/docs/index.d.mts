@@ -372,6 +372,8 @@ export interface RulesConfigLike {
   always: string[];
   /** 规则文档正文预算（UTF-8 字节），省略默认 16384；只统计生成说明、必读门禁与 inline 正文；按需索引不计入但仍随入口占上下文。 @en Rule document body budget in UTF-8 bytes; defaults to 16384; covers the build note, required-reading gate, and inline bodies only; the on-demand index is excluded but still consumes context with the entry. */
   limit?: number;
+  /** 最小引导保护，默认 true：构建前为 Git 跟踪的最小引导输出设置 skip-worktree 并启用最小引导提交保护；false 时关闭自动设置、清除已有标记并同步关闭提交保护。 @en Minimal bootstrap protection, defaults to true. */
+  minimalBootstrap?: boolean;
   /** 由规则构建器生成的规则文档；省略时默认 `['AGENTS.md']`。 @en Rule documents to build; defaults to `['AGENTS.md']`. */
   outputs?: RuleDocumentTarget[];
   /** 文档源；省略时使用内置默认源。 @en Document sources; built-in defaults when omitted. */

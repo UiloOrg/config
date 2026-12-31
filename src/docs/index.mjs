@@ -763,8 +763,6 @@ const validateCustomField = (value, label, issues, inline) => {
   validateCustomObject(value, label, issues);
 };
 
-const RULE_SOURCE_KINDS = ['rule', 'reference', 'runbook', 'record'];
-
 const isInvalidRuleIndexPath = (value) =>
   value.startsWith('/') ||
   /^[A-Za-z]:/.test(value) ||
@@ -783,15 +781,6 @@ const validateSourceIndex = (index, prefix, issues) => {
   }
 };
 
-const validateSourceKind = (value, prefix, issues) => {
-  if (value === undefined) return 'rule';
-  if (typeof value !== 'string' || !RULE_SOURCE_KINDS.includes(value)) {
-    issues.push(`${prefix}.kind 只支持 ${RULE_SOURCE_KINDS.join('、')}`);
-    return null;
-  }
-  return value;
-};
-
 const validateSourceBasics = (item, prefix, issues) => {
   const name = typeof item.name === 'string' ? item.name.trim() : '';
   if (!name) issues.push(`${prefix}.name 必须是非空字符串`);
@@ -804,39 +793,49 @@ const validateSourceBasics = (item, prefix, issues) => {
   return name;
 };
 
-const validateNonRuleSource = (item, kind, prefix, issues) => {
-  if (kind === null) return;
-  if (kind === 'rule') {
-    if (item.index !== undefined) issues.push(`${prefix}.index 仅非规则源可用`);
-    return;
+const validateNonRuleSource = (item, prefix, issues) => {
+  if (item.kind !== undefined) {
+    issues.push(`${prefix}.kind 已移除：仅用 index 判断内嵌/外置索引文档`);
   }
-  if (!item.desc || typeof item.desc !== 'string' || !item.desc.trim()) {
-    issues.push(`${prefix}.desc 非规则源必须提供触发说明`);
+  const external = item.index !== undefined;
+  if (external) {
+    if (!item.desc || typeof item.desc !== 'string' || !item.desc.trim()) {
+      issues.push(`${prefix}.desc 外置索引文档源必须提供触发说明`);
+    }
+    if (item.inline !== undefined && item.inline !== false) {
+      issues.push(`${prefix}.inline 仅内嵌索引规则源可用`);
+    }
+    if (item.custom !== undefined && item.custom !== false) {
+      issues.push(`${prefix}.custom 仅内嵌索引规则源可用`);
+    }
+  } else if (item.index === undefined && item.relatedRules !== undefined) {
+    issues.push(`${prefix}.relatedRules 仅外置索引文档源可用`);
   }
-  if (!item.index) issues.push(`${prefix}.index 非规则源必须提供生成索引路径`);
-  if (item.inline !== undefined && item.inline !== false) {
-    issues.push(`${prefix}.inline 仅规则源可用`);
-  }
-  if (item.custom !== undefined && item.custom !== false) {
-    issues.push(`${prefix}.custom 仅规则源可用`);
+  if (item.relatedRules !== undefined) {
+    if (
+      !Array.isArray(item.relatedRules) ||
+      item.relatedRules.length === 0 ||
+      !item.relatedRules.every((value) => typeof value === 'string' && value.trim())
+    ) {
+      issues.push(`${prefix}.relatedRules 必须是非空字符串数组`);
+    }
   }
 };
 
 const validateSourceItem = (item, prefix, issues) => {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
     issues.push(
-      `${prefix} 必须是 { name, desc?, glob, exclude?, inline?, custom?, optional?, kind?, index? } 对象`,
+      `${prefix} 必须是 { name, desc?, glob, exclude?, inline?, custom?, optional?, index?, relatedRules? } 对象`,
     );
     return null;
   }
   const name = validateSourceBasics(item, prefix, issues);
-  const kind = validateSourceKind(item.kind, prefix, issues);
   validateSourceIndex(item.index, prefix, issues);
   validateRulePatternField(item.glob, `${prefix}.glob`, issues, { required: true });
   validateRulePatternField(item.exclude, `${prefix}.exclude`, issues, { required: false });
   validateInlineField(item.inline, `${prefix}.inline`, issues);
   validateCustomField(item.custom, `${prefix}.custom`, issues, item.inline);
-  validateNonRuleSource(item, kind, prefix, issues);
+  validateNonRuleSource(item, prefix, issues);
   return name || null;
 };
 
@@ -885,6 +884,7 @@ const RULE_CONFIG_KEYS = new Set([
   'totalLimit',
   'indexLimit',
   'purity',
+  'minimalBootstrap',
 ]);
 
 const validateRulesBudgets = (rules, issues) => {
@@ -902,6 +902,9 @@ const validateRulesBudgets = (rules, issues) => {
   }
   if (rules.purity !== undefined && typeof rules.purity !== 'boolean') {
     issues.push('rules.purity 必须是布尔值');
+  }
+  if (rules.minimalBootstrap !== undefined && typeof rules.minimalBootstrap !== 'boolean') {
+    issues.push('rules.minimalBootstrap 必须是布尔值');
   }
 };
 

@@ -63,18 +63,20 @@ import { component } from '@uilo/config/rules';
 export default { rules: component };
 ```
 
-`rules` 段支持 `always`（文档 ID 或路径）、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）、可选 `sources` 文档源，以及 `limit` / `totalLimit` / `indexLimit` / `purity` 预算与校验配置；由 `@uilo/cli-agents-md` 的 `uilo-agents-md build` 构建规则文档与非规则生成索引。
+`rules` 段支持 `always`（文档 ID 或路径）、`outputs`（`AGENTS.md` / `CLAUDE.md`，省略默认 `['AGENTS.md']`）、可选 `sources` 文档源，以及 `limit` / `totalLimit` / `indexLimit` / `purity` 预算与校验配置；可选 `locale`、`selectorAliases`、`pathAliases` 用于跨语言选择器/路径适配；由 `@uilo/cli-agents-md` 的 `uilo-agents-md build` 构建规则文档与非规则生成索引。
 
-`sources` 是文档源配置：每项 `{ name, desc?, glob, exclude?, inline?, custom?, optional?, kind?, index? }`；`kind` 默认 `rule`，可选 `reference` / `runbook` / `record`（非规则源必须提供 `desc` 与仓库内 `.md` 相对路径 `index`，不支持 `inline` / `custom`，不进入规则索引、不参与 `always`、不能作为 `custom` target）；不按 Skill 类型特判。`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，规则源其余文档按 `name` 分组进入按需索引。非规则文档 frontmatter 必须提供 `relatedRules`（指向已存在规则 ID），可选 `questions`、`keywords`、`updated`、`source`、`verify`（`record` 必须有 `updated` 与 `verify`）；构建器在匹配规则索引条目下生成聚合关联指针，并在独立索引文件中写入文档元数据与关联信息；所有配置的 `index` 路径自动排除出扫描，生成索引不手写、不提交。`custom` 为布尔值或 `{ target?: string }`（默认 target `公共规则`），标记项目定制层，文件与目标规则同 ID 且 `description` 为 `项目差异：` + 目标描述；与 `inline` 互斥。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）；`optional: true` 允许源缺失。省略 `sources` 使用内置默认源（规则源 + 共享/本机非规则源）。
+`sources` 是文档源配置：每项 `{ name, desc?, glob, exclude?, inline?, custom?, optional?, index?, relatedRules? }`；声明 `index` 即外置索引非规则文档源（必须提供 `desc` 与仓库内 `.md` 相对路径 `index`，不支持 `inline` / `custom`，不进入规则索引、不参与 `always`、不能作为 `custom` target），`kind` 字段已移除；不按 Skill 类型特判。`name` 分组，`desc` 可选覆盖默认使用说明；`inline` 为 `true` 时整组内联，为字符串数组时按文档 ID／仓库内相对或绝对 `.md` 路径／glob 只内联组内部分文档，内联文档不进索引，规则源其余文档按 `name` 分组进入按需索引。非规则文档遵循 Agent Skills frontmatter，并通过 `metadata.relatedRules`（或 source 级 `relatedRules`）关联已存在规则 ID；`metadata.updated`、`metadata.source`、`metadata.verify` 可选，供记录与核验使用；构建器在匹配规则索引条目下生成聚合关联指针，并在独立索引文件中写入关联与元数据信息；所有配置的 `index` 路径自动排除出扫描，生成索引不手写、不提交。`custom` 为布尔值或 `{ target?: string }`（默认 target `公共规则`），标记项目定制层，文件与目标规则同 ID 且 `description` 为 `项目差异：` + 目标描述；与 `inline` 互斥；target 可含 inline 选择器且同 ID 定制自动同步内联。`glob` / `exclude` 支持仓库根相对或仓库内绝对模式（禁止 `..` 与越界）；`optional: true` 允许源缺失。省略 `sources` 使用内置默认源（规则源 + 共享/本机非规则源）。
 
-内置默认源（省略 `sources` 时生效）为：项目说明（`AGENTS.project.md` inline）、公共规则（`docs/agents/**/*.md`）、项目定制（`docs/agents.custom/**/*.md`，`custom: true`，排除 `private/`）、私有规则（`docs/agents.custom/private/**/*.md`）、项目规则（`docs/agents.project/**/*.md`）、项目规则定制（`docs/agents.project.custom/**/*.md`，`custom: { target: '项目规则' }`）、本地说明（`AGENTS.local.md` inline）、本地规则（`docs/agents.local/**/*.md`）；共享非规则源为项目参考（`docs/reference/**/*.md`，`reference`，索引 `docs/reference/index.md`）、操作手册（`docs/runbooks/**/*.md`，`runbook`，索引 `docs/runbooks/index.md`）、项目记录（`docs/records/**/*.md`，`record`，索引 `docs/records/index.md`）；本机非规则源为本地参考（`docs/reference.local/**/*.md`，`reference`，索引 `docs/reference.local/index.md`）、本地手册（`docs/runbooks.local/**/*.md`，`runbook`，索引 `docs/runbooks.local/index.md`）、本地记录（`docs/records.local/**/*.md`，`record`，索引 `docs/records.local/index.md`）。所有默认源均可缺失；本机非规则目录与生成索引不提交，共享索引写入忽略，生成索引路径自动排除出扫描。`@uilo/config/rules` 以 `defaultRules`（普通项目，含默认源与默认 `limit: 16384` / `totalLimit: 32768` / `indexLimit: 120` / `purity: false`）与 `defaultRulesRepo`（规则源仓库，仅规则源）导出默认配置，修改默认值应使用 `composeConfig(defaultRules, ...)` 搭配 `ops`（`append` / `removeBy` / `map` 等）或 `customize`；不基于默认值直接写 `sources` 时才完整替换默认源。
+跨语言适配：默认配置一律使用英文规范 ID/path/glob，不依赖 `name` 跨语言匹配。`selectorAliases` 将规范选择器映射到当前语言实际选择器（`id` / `.md` 路径 / glob，值可为字符串或字符串数组，支持一对多）；`pathAliases` 映射规范仓库路径到实际路径，并作用于 `always` / `inline`、source 的 `glob` / `exclude` / `index` 与 `relatedRules`；`locale` 仅作语言声明，不隐式扫描其他语言目录。解析顺序为：先按规范英文选择器匹配，未命中再展开 locale 别名与内置迁移期旧中文 ID 兼容映射；未命中时 `optional` 源跳过，非 `optional` 源报错。
+
+内置默认源（省略 `sources` 时生效）为：项目说明（`AGENTS.project.md` inline）、公共规则（`docs/agents/**/*.md`）、项目定制（`docs/agents.custom/**/*.md`，`custom: true`，排除 `private/`）、私有规则（`docs/agents.custom/private/**/*.md`）、项目规则（`docs/agents.project/**/*.md`）、项目规则定制（`docs/agents.project.custom/**/*.md`，`custom: { target: '项目规则' }`）、本地说明（`AGENTS.local.md` inline）、本地规则（`docs/agents.local/**/*.md`）；共享非规则源为项目参考（`docs/reference/**/*.md`，索引 `docs/reference/index.md`）、操作手册（`docs/runbooks/**/*.md`，索引 `docs/runbooks/index.md`）、项目记录（`docs/records/**/*.md`，索引 `docs/records/index.md`）与归档（`docs/archive/**/*.md`，索引 `docs/archive/index.md`）；本机非规则源为本地参考（`docs/reference.local/**/*.md`，索引 `docs/reference.local/index.md`）、本地手册（`docs/runbooks.local/**/*.md`，索引 `docs/runbooks.local/index.md`）与本地记录（`docs/records.local/**/*.md`，索引 `docs/records.local/index.md`）。所有默认源均可缺失；本机非规则目录与生成索引不提交，共享索引写入忽略，生成索引路径自动排除出扫描。`@uilo/config/rules` 以 `defaultRules`（普通项目，含默认源与默认 `limit: 16384` / `totalLimit: 32768` / `indexLimit: 120` / `purity: false`）与 `defaultRulesRepo`（规则源仓库，仅规则源）导出默认配置，修改默认值应使用 `composeConfig(defaultRules, ...)` 搭配 `ops`（`append` / `removeBy` / `map` 等）或 `customize`；不基于默认值直接写 `sources` 时才完整替换默认源。
 
 ```ts
 import { composeConfig, ops, append, removeBy } from '@uilo/config';
 import { defaultRules } from '@uilo/config/rules';
 
 rules: composeConfig(defaultRules, {
-  always: ['core/规则体系'],
+  always: ['core/document-system'],
   sources: ops(
     removeBy('name', '本地规则'),
     append({ name: '项目 Skill', glob: 'skills/*/SKILL.md' }),
@@ -85,7 +87,7 @@ rules: composeConfig(defaultRules, {
 ```json
 {
   "rules": {
-    "always": ["core/规则体系"],
+    "always": ["core/document-system"],
     "outputs": ["AGENTS.md", "CLAUDE.md"],
     "sources": [
       { "name": "项目说明", "glob": "AGENTS.project.md", "inline": true },

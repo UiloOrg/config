@@ -12,6 +12,6 @@
 
 - 新增配置类型或域先进入本包，再供使用方引用；禁止在子仓复制配置正文。
 - 修改构建、lint 或规则配置必须同步本包测试与代表子仓验证。
-- 规则默认配置 `defaultRules` 内置共享/本机非规则源（索引 `docs/<kind>/index.md`、`docs/<kind>.local/index.md`）、默认预算与 `purity`；`defaultRulesRepo` 仅含规则源；生成索引路径自动排除出扫描。
+- 规则默认配置 `defaultRules` 内置共享/本机非规则源（索引 `docs/reference|runbooks|records|archive/index.md` 与 `docs/*.local/index.md`）、默认预算与 `purity`；`公共规则` 源通过 inline 选择器加载 `core/task-execution` 与 `core/knowledge-capture` 并自动从扫描/按需索引排除；`defaultRulesRepo` 仅含规则源；生成索引路径自动排除出扫描。
 - CI 编排 CLI 不得放回本包，只能由 `@uilo/cli-ci` 提供；规则文档构建 CLI 不得放回本包，只能由 `@uilo/cli-agents-md` 提供。
 - `composeConfig` 只深合并 plain object；插件、函数、RegExp、Map、Set 必须原子替换。
