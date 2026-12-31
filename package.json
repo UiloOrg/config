@@ -1,6 +1,6 @@
 {
   "name": "@uilo/config",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The single entry point for Uilo project configuration: build and test, lint, rule domains and composeConfig",
   "type": "module",
   "main": "./dist/index.js",
