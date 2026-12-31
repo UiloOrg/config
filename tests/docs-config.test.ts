@@ -952,7 +952,10 @@ test('composeConfig customizes defaultRules without mutating the base', () => {
   assert.ok(custom.sources[1].exclude?.includes('docs/agents/draft/**'));
   assert.equal(defaultRules.sources[0].name, '项目说明');
   assert.equal(defaultRules.sources[1].name, '公共规则');
-  assert.deepEqual(defaultRules.sources[1].inline, ['core/task-execution', 'core/knowledge-capture']);
+  assert.deepEqual(defaultRules.sources[1].inline, [
+    'core/task-execution',
+    'core/knowledge-capture',
+  ]);
   assert.equal(defaultRules.sources[1].optional, true);
   assert.equal(
     defaultRules.sources[1].exclude?.some((pattern) => pattern.includes('core/task-execution')),

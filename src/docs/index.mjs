@@ -793,33 +793,37 @@ const validateSourceBasics = (item, prefix, issues) => {
   return name;
 };
 
+const validateExternalSource = (item, prefix, issues) => {
+  if (!item.desc || typeof item.desc !== 'string' || !item.desc.trim()) {
+    issues.push(`${prefix}.desc 外置索引文档源必须提供触发说明`);
+  }
+  if (item.inline !== undefined && item.inline !== false) {
+    issues.push(`${prefix}.inline 仅内嵌索引规则源可用`);
+  }
+  if (item.custom !== undefined && item.custom !== false) {
+    issues.push(`${prefix}.custom 仅内嵌索引规则源可用`);
+  }
+};
+
+const validateRelatedRules = (relatedRules, prefix, issues) => {
+  if (relatedRules === undefined) return;
+  const valid =
+    Array.isArray(relatedRules) &&
+    relatedRules.length > 0 &&
+    relatedRules.every((value) => typeof value === 'string' && value.trim());
+  if (!valid) issues.push(`${prefix}.relatedRules 必须是非空字符串数组`);
+};
+
 const validateNonRuleSource = (item, prefix, issues) => {
   if (item.kind !== undefined) {
     issues.push(`${prefix}.kind 已移除：仅用 index 判断内嵌/外置索引文档`);
   }
   const external = item.index !== undefined;
-  if (external) {
-    if (!item.desc || typeof item.desc !== 'string' || !item.desc.trim()) {
-      issues.push(`${prefix}.desc 外置索引文档源必须提供触发说明`);
-    }
-    if (item.inline !== undefined && item.inline !== false) {
-      issues.push(`${prefix}.inline 仅内嵌索引规则源可用`);
-    }
-    if (item.custom !== undefined && item.custom !== false) {
-      issues.push(`${prefix}.custom 仅内嵌索引规则源可用`);
-    }
-  } else if (item.index === undefined && item.relatedRules !== undefined) {
+  if (external) validateExternalSource(item, prefix, issues);
+  else if (item.relatedRules !== undefined) {
     issues.push(`${prefix}.relatedRules 仅外置索引文档源可用`);
   }
-  if (item.relatedRules !== undefined) {
-    if (
-      !Array.isArray(item.relatedRules) ||
-      item.relatedRules.length === 0 ||
-      !item.relatedRules.every((value) => typeof value === 'string' && value.trim())
-    ) {
-      issues.push(`${prefix}.relatedRules 必须是非空字符串数组`);
-    }
-  }
+  validateRelatedRules(item.relatedRules, prefix, issues);
 };
 
 const validateSourceItem = (item, prefix, issues) => {
