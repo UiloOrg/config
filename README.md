@@ -914,7 +914,7 @@ Rules config: required-reading selectors, output targets and document sources.
 #### `DocsLocalizedText`
 
 ```ts
-string | Record<string, string>;
+string | (Record<string, string>);
 ```
 
 #### `DocsFooterOptions`
@@ -1005,13 +1005,13 @@ string | string[]
 #### `LocalizedPaths`
 
 ```ts
-PathPattern | Record<string, PathPattern>;
+PathPattern | (Record<string, PathPattern>);
 ```
 
 #### `LocalizedOutputPaths`
 
 ```ts
-string | Record<string, string>;
+string | (Record<string, string>);
 ```
 
 #### `DocsPackageInput`
