@@ -911,10 +911,16 @@ Rules config: required-reading selectors, output targets and document sources.
 | `link?`  | `string`        | `—`     | —           |
 | `items?` | `DocsNavItem[]` | `—`     | —           |
 
+#### `DocsLocalizedTextMap`
+
+```ts
+Record<string, string>;
+```
+
 #### `DocsLocalizedText`
 
 ```ts
-string | (Record<string, string>);
+string | DocsLocalizedTextMap;
 ```
 
 #### `DocsFooterOptions`
@@ -1002,16 +1008,28 @@ string | { 'zh-CN': string; 'en-US'?: string }
 string | string[]
 ```
 
+#### `LocalizedPathMap`
+
+```ts
+Record<string, PathPattern>;
+```
+
 #### `LocalizedPaths`
 
 ```ts
-PathPattern | (Record<string, PathPattern>);
+PathPattern | LocalizedPathMap;
+```
+
+#### `LocalizedOutputMap`
+
+```ts
+Record<string, string>;
 ```
 
 #### `LocalizedOutputPaths`
 
 ```ts
-string | (Record<string, string>);
+string | LocalizedOutputMap;
 ```
 
 #### `DocsPackageInput`

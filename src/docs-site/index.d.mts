@@ -11,7 +11,8 @@ export interface DocsNavItem {
 }
 
 /** 文档站本地化文本。 */
-export type DocsLocalizedText = string | Record<string, string>;
+export type DocsLocalizedTextMap = Record<string, string>;
+export type DocsLocalizedText = string | DocsLocalizedTextMap;
 
 /** 文档站页脚配置。 */
 export interface DocsFooterOptions {

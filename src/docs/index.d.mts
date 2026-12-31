@@ -7,9 +7,11 @@ export type LocalizedText = string | { 'zh-CN': string; 'en-US'?: string };
 /** 文件路径、目录或 glob 路径（可为多个 pattern，`!` 开头表示排除）。 */
 export type PathPattern = string | string[];
 /** 多语言路径配置：路径/glob 或按语言分别配置的对象。 */
-export type LocalizedPaths = PathPattern | Record<string, PathPattern>;
+export type LocalizedPathMap = Record<string, PathPattern>;
+export type LocalizedPaths = PathPattern | LocalizedPathMap;
 /** 输出路径配置：单个字符串（可含 `{locale}`）或按语言配置的文件路径。 */
-export type LocalizedOutputPaths = string | Record<string, string>;
+export type LocalizedOutputMap = Record<string, string>;
+export type LocalizedOutputPaths = string | LocalizedOutputMap;
 
 /** 包级文档输入角色配置；各字段互不混用，未配置时使用默认路径。 */
 export interface DocsPackageInput {
