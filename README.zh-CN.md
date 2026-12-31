@@ -927,12 +927,18 @@ defineE2EConfig(options?: E2EConfigOptions): Record<string, unknown>
 | `link?`  | `string`        | `—`    | 跳转链接。     |
 | `items?` | `DocsNavItem[]` | `—`    | 子级导航项。   |
 
-#### `DocsLocalizedText`
+#### `DocsLocalizedTextMap`
 
 文档站本地化文本。
 
 ```ts
-string | (Record<string, string>);
+Record<string, string>;
+```
+
+#### `DocsLocalizedText`
+
+```ts
+string | DocsLocalizedTextMap;
 ```
 
 #### `DocsFooterOptions`
@@ -1038,20 +1044,32 @@ string | { 'zh-CN': string; 'en-US'?: string }
 string | string[]
 ```
 
-#### `LocalizedPaths`
+#### `LocalizedPathMap`
 
 多语言路径配置：路径/glob 或按语言分别配置的对象。
 
 ```ts
-PathPattern | (Record<string, PathPattern>);
+Record<string, PathPattern>;
 ```
 
-#### `LocalizedOutputPaths`
+#### `LocalizedPaths`
+
+```ts
+PathPattern | LocalizedPathMap;
+```
+
+#### `LocalizedOutputMap`
 
 输出路径配置：单个字符串（可含 `{locale}`）或按语言配置的文件路径。
 
 ```ts
-string | (Record<string, string>);
+Record<string, string>;
+```
+
+#### `LocalizedOutputPaths`
+
+```ts
+string | LocalizedOutputMap;
 ```
 
 #### `DocsPackageInput`
