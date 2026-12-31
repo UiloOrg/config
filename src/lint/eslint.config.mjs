@@ -18,6 +18,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       '**/*.d.ts',
+      '**/docs/agents/**',
+      '**/docs/agents.custom/**',
       '**/.turbo/**',
     ],
   },
