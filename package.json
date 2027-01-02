@@ -74,7 +74,8 @@
     "typecheck": "tsc --noEmit",
     "ci": "uilo-ci",
     "prepack": "pnpm run build",
-    "prepublishOnly": "pnpm test"
+    "prepublishOnly": "uilo-release prepublish-guard",
+    "prepare": "simple-git-hooks"
   },
   "peerDependencies": {
     "@playwright/test": "^1.49.1",
@@ -91,7 +92,9 @@
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
     "vitest": "^2.1.8",
-    "@uilo/cli-ci": "^1.0.0"
+    "@uilo/cli-ci": "^1.0.0",
+    "simple-git-hooks": "^2.11.1",
+    "@uilo/cli-publish": "^1.0.0"
   },
   "engines": {
     "node": ">=24"
@@ -126,5 +129,8 @@
     "v8-to-istanbul": "^9.3.0",
     "vite-plugin-lib-inject-css": "^2.2.2"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "simple-git-hooks": {
+    "pre-push": "pnpm run ci"
+  }
 }
